@@ -1,10 +1,11 @@
 import { AlarmClock, CheckCircle2, CircleDashed, FileWarning, History, Send, UserCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac";
-import { CADASTRO_STATUS, CARTEIRAS, PROCESSO_AREAS, type Option } from "@/lib/constants";
+import { CADASTRO_STATUS, CARTEIRAS, DOC_CATEGORIAS, PROCESSO_AREAS, type Option } from "@/lib/constants";
 import { date, dateTime, daysUntil } from "@/lib/format";
 import type { Cliente, Profile } from "@/lib/types";
 import { ativarCliente, encaminharJuridico, enviarParaDocumentacao, marcarPerdido, prorrogarDocumentacao, redistribuirClientes } from "@/lib/actions/ciclo";
+import { marcarDocumentoEnviado } from "@/lib/actions/documentos";
 import { Badge, StatusBadge, optionLabel } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmAction } from "@/components/ui/confirm-action";
@@ -39,10 +40,16 @@ const MOTIVO_HIST: Record<string, string> = {
 /** Situação do cadastro, carteira, prazo da documentação, checklist e ações do ciclo. */
 export async function CicloCard({ cliente, profile, consultores, nomes }: { cliente: Cliente; profile: Profile; consultores: Option[]; nomes: Map<string, { full_name: string }> }) {
   const supabase = await createClient();
-  const [{ data: situacao }, { data: historico }] = await Promise.all([
+  const podeMarcar = can(profile, "clientes.write");
+  const [{ data: situacao }, { data: historico }, { data: arquivos }] = await Promise.all([
     supabase.rpc("situacao_documental", { p_cliente: cliente.id }),
     supabase.from("cliente_carteira_historico").select("id, de_carteira, para_carteira, de_usuario, para_usuario, motivo, observacao, created_at").eq("cliente_id", cliente.id).order("created_at", { ascending: false }).limit(20),
+    podeMarcar
+      ? supabase.from("documentos").select("id, nome, categoria").eq("cliente_id", cliente.id).is("excluido_em", null).not("storage_path", "is", null).order("created_at", { ascending: false }).limit(100)
+      : Promise.resolve({ data: [] }),
   ]);
+  // arquivos já anexados: a pessoa indica qual deles é o documento exigido
+  const opcoesArquivos: Option[] = ((arquivos ?? []) as { id: string; nome: string; categoria: string }[]).map((a) => ({ value: a.id, label: `${a.nome} (hoje: ${optionLabel(DOC_CATEGORIAS, a.categoria)})` }));
   const exigidos = ((situacao as { exigidos?: Exigido[] } | null)?.exigidos ?? []) as Exigido[];
   const dias = cliente.prazo_documentacao ? daysUntil(cliente.prazo_documentacao) : null;
   const s = cliente.status_cadastro;
@@ -118,9 +125,36 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
                 {exigidos.map((e) => {
                   const v = SITUACAO_DOC[e.situacao] ?? SITUACAO_DOC.faltando;
                   return (
-                    <li key={e.categoria} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
-                      <span className="flex min-w-0 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="truncate">{e.nome}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
-                      <Badge tone={v.tone}>{v.label}</Badge>
+                    <li key={e.categoria} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
+                      <span className="flex min-w-0 flex-1 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0 break-words">{e.nome}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
+                      <span className="flex shrink-0 items-center gap-1.5">
+                        <Badge tone={v.tone}>{v.label}</Badge>
+                        {podeMarcar && ["faltando", "recusado", "vencido"].includes(e.situacao) && (
+                          <FormDrawerButton
+                            action={marcarDocumentoEnviado}
+                            hidden={{ cliente_id: cliente.id, categoria: e.categoria }}
+                            title={`Marcar como enviado: ${e.nome}`}
+                            description="O documento fica “Enviado” e a conferência continua na Central de documentação."
+                            label="Marcar enviado"
+                            icon="none"
+                            size="sm"
+                            variant="secondary"
+                            width="max-w-lg"
+                            fields={[
+                              {
+                                name: "documento_id",
+                                label: "Qual arquivo já anexado é este documento?",
+                                type: "select",
+                                options: opcoesArquivos,
+                                emptyOption: "Nenhum: foi entregue sem arquivo (papel, WhatsApp…)",
+                                span: 6,
+                                help: opcoesArquivos.length ? "Escolha o arquivo para corrigir a categoria dele. Se o documento não estiver anexado, deixe “Nenhum”." : "Este cliente ainda não tem arquivos anexados. Para enviar o arquivo, use a aba Documentos.",
+                              },
+                              { name: "observacao", label: "Observação (se entregue sem arquivo)", span: 6, placeholder: "Ex.: entregue em papel na recepção; recebido pelo WhatsApp" },
+                            ]}
+                          />
+                        )}
+                      </span>
                     </li>
                   );
                 })}
