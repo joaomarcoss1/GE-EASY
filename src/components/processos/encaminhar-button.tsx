@@ -49,6 +49,11 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
   const [destino, setDestino] = useState<string>(setor && setor !== "analise" ? "analise" : "pendencias");
   const opcoes = SETORES_PROCESSO.find((s) => s.value === destino)!;
   const [novoStatus, setNovoStatus] = useState(opcoes.status[0]);
+  // campos controlados: depois de um erro o React limpa o formulário, e o texto digitado não pode se perder
+  const [para, setPara] = useState("");
+  const [obs, setObs] = useState("");
+  const [prot, setProt] = useState(protocolo ?? "");
+  const [sit, setSit] = useState(situacao ?? "");
   const [state, action] = useActionState<ActionState, FormData>(encaminharCaso, {});
   const ultimo = useRef<ActionState | null>(null);
   const toast = useToast();
@@ -60,12 +65,15 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
     if (state.ok) {
       toast(state.message ?? "Processo encaminhado.");
       setAberto(false);
+      setObs("");
+      setPara("");
       router.refresh();
     } else if (state.error && !state.fieldErrors) toast(state.error, "error");
   }, [state, toast, router]);
 
   const escolherSetor = (v: string) => {
     setDestino(v);
+    setPara("");
     setNovoStatus(SETORES_PROCESSO.find((s) => s.value === v)!.status[0]);
   };
   const lista = pessoas[destino as keyof PessoasPorSetor] ?? [];
@@ -82,7 +90,7 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
         <Send className="h-3.5 w-3.5" /> Encaminhar
       </button>
       <Modal open={aberto} onClose={() => setAberto(false)} title={`Encaminhar — ${cliente}`} className="max-w-2xl">
-        <form action={action} className="space-y-4">
+        <form action={action} noValidate className="space-y-4">
           <input type="hidden" name="caso_id" value={casoId} />
           <input type="hidden" name="setor" value={destino} />
           <p className="text-sm text-muted">
@@ -117,7 +125,7 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
             </label>
             <label className="block text-sm">
               <span className="label">3. Para quem? <span className="font-normal text-muted">(opcional)</span></span>
-              <select name="destinatario_id" defaultValue="" key={destino} className="input">
+              <select name="destinatario_id" value={para} onChange={(e) => setPara(e.target.value)} className="input">
                 <option value="">Todo o setor</option>
                 {lista.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
               </select>
@@ -126,14 +134,14 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
 
           {novoStatus === "habilitado" && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block text-sm"><span className="label">Protocolo do INSS *</span><input name="protocolo_inss" defaultValue={protocolo ?? ""} maxLength={40} className="input" />{state.fieldErrors?.protocolo_inss && <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.protocolo_inss}</span>}</label>
-              <label className="block text-sm"><span className="label">Estado atual *</span><input name="situacao_atual" defaultValue={situacao ?? ""} maxLength={300} className="input" />{state.fieldErrors?.situacao_atual && <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.situacao_atual}</span>}</label>
+              <label className="block text-sm"><span className="label">Protocolo do INSS *</span><input name="protocolo_inss" value={prot} onChange={(e) => setProt(e.target.value)} maxLength={40} className="input" />{state.fieldErrors?.protocolo_inss && <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.protocolo_inss}</span>}</label>
+              <label className="block text-sm"><span className="label">Estado atual *</span><input name="situacao_atual" value={sit} onChange={(e) => setSit(e.target.value)} maxLength={300} className="input" />{state.fieldErrors?.situacao_atual && <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.situacao_atual}</span>}</label>
             </div>
           )}
 
           <label className="block text-sm">
             <span className="label">4. O que precisa ser feito? *</span>
-            <textarea name="observacao" required rows={3} maxLength={1000} className="input resize-y"
+            <textarea name="observacao" value={obs} onChange={(e) => setObs(e.target.value)} rows={3} maxLength={1000} className="input resize-y"
               placeholder={destino === "pendencias" ? "Ex.: falta a procuração assinada e o comprovante de residência atualizado." : destino === "exigencias" ? "Ex.: INSS pediu certidão de nascimento autenticada até 05/12." : "Ex.: documentos conferidos, pode protocolar."} />
             {state.fieldErrors?.observacao && <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.observacao}</span>}
           </label>
