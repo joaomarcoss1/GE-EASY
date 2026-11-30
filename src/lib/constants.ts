@@ -233,6 +233,18 @@ export const DOC_CATEGORIAS: Option[] = [
 ];
 
 /** Para onde o dossiê do processo vai. */
+/**
+ * Setores por onde o processo transita e os status que cada um recebe (encaminhar processo).
+ * O setor de cada status é o mesmo da função do banco `setor_do_status`.
+ */
+export const SETORES_PROCESSO: { value: "analise" | "pendencias" | "exigencias" | "comercial" | "arquivo"; label: string; descricao: string; status: string[]; tone: Tone }[] = [
+  { value: "analise", label: "Análise", descricao: "Conferir o processo e decidir o próximo passo", status: ["em_analise"], tone: "sky" },
+  { value: "pendencias", label: "Pendências", descricao: "Falta assinatura, documento ou contato com o cliente", status: ["pendencia"], tone: "amber" },
+  { value: "exigencias", label: "Exigências", descricao: "Exigência do INSS a cumprir (prazo de 7 dias)", status: ["exigencia"], tone: "red" },
+  { value: "comercial", label: "Comercial", descricao: "Habilitação, resultado do INSS e acompanhamento do cliente", status: ["habilitacao", "habilitado", "aguardando_idade", "indeferido", "deferido", "judicializado", "outros"], tone: "accent" },
+  { value: "arquivo", label: "Arquivo", descricao: "Encerrar o processo", status: ["arquivo_morto"], tone: "slate" },
+];
+
 export const DOSSIE_DESTINOS: Option[] = [
   { value: "inss", label: "INSS (requerimento administrativo)" },
   { value: "justica", label: "Justiça (ação judicial)" },

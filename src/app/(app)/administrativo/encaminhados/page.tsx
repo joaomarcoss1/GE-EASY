@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { BadgeCheck, Send } from "lucide-react";
-import { date, maskDocumento } from "@/lib/format";
+import { BadgeCheck, Inbox, Send } from "lucide-react";
+import { date, dateTime, maskDocumento } from "@/lib/format";
+import { EncaminharButton } from "@/components/processos/encaminhar-button";
+import { pessoasPorSetor } from "@/lib/setores";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac";
@@ -22,15 +24,28 @@ export const metadata: Metadata = { title: "Encaminhados para mim" };
  * (Aline). Aqui a pessoa vê a ficha e muda a situação do processo (ex.: habilitar com o protocolo do INSS).
  */
 export default async function EncaminhadosPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
-  const { profile, userId } = await requireSession();
+  const { profile, userId, empresa } = await requireSession();
   const { aba } = await searchParams;
   const todos = aba === "todos";
   const supabase = await createClient();
-  const [{ data }, perfis, { data: habilitador }] = await Promise.all([
+  const [{ data }, perfis, { data: habilitador }, { data: meusDeps }] = await Promise.all([
     supabase.from("fichas_pendencia").select(SELECT_FICHA_LINHA).eq("status", "encerrada").eq("encaminhado_para", userId).order("encerrada_em", { ascending: false }).limit(500),
     getProfileMap(),
     supabase.rpc("eh_habilitador"),
+    supabase.from("departamento_membros").select("departamentos!inner(nome)").eq("user_id", userId).eq("ativo", true),
   ]);
+  // processos encaminhados (botão Encaminhar): para mim ou para o meu setor sem pessoa definida
+  const SETOR_DEP: Record<string, string> = { "Análise": "analise", "Pendências": "pendencias", "Exigências": "exigencias" };
+  const meusSetores = new Set<string>(((meusDeps ?? []) as unknown as { departamentos: { nome: string } | { nome: string }[] }[])
+    .map((d) => SETOR_DEP[(Array.isArray(d.departamentos) ? d.departamentos[0] : d.departamentos)?.nome ?? ""]).filter(Boolean));
+  if (habilitador) meusSetores.add("comercial");
+  const filtroSetor = meusSetores.size ? `,and(encaminhado_para.is.null,setor.in.(${[...meusSetores].join(",")}))` : "";
+  const [{ data: recebidosData }, pessoas] = await Promise.all([
+    supabase.from("cliente_casos").select("id, cliente_id, tipo, status, setor, protocolo_inss, situacao_atual, encaminhado_para, encaminhado_por, encaminhado_em, encaminhamento_obs, clientes!inner(nome, documento)")
+      .not("encaminhado_em", "is", null).or(`encaminhado_para.eq.${userId}${filtroSetor}`).order("encaminhado_em", { ascending: false }).limit(300),
+    can(profile, "clientes.write") ? pessoasPorSetor(empresa?.id) : Promise.resolve({}),
+  ]);
+  const recebidos = (recebidosData ?? []) as unknown as { id: string; cliente_id: string; tipo: string; status: string; setor: string | null; protocolo_inss: string | null; situacao_atual: string | null; encaminhado_para: string | null; encaminhado_por: string | null; encaminhado_em: string; encaminhamento_obs: string | null; clientes: { nome: string; documento: string | null } }[];
   // Fila de habilitação: todos os processos "Para habilitação" (vindos de ficha ou da análise)
   const { data: filaHab } = habilitador
     ? await supabase.from("cliente_casos").select("id, cliente_id, tipo, status, protocolo_inss, situacao_atual, updated_at, clientes!inner(nome, documento, whatsapp, telefone)").eq("status", "habilitacao").order("updated_at", { ascending: true }).limit(500)
@@ -52,8 +67,36 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
       <PageHeader
         eyebrow="Administrativo"
         title="Encaminhados para mim"
-        description="Processos que os setores de Pendências e Exigências enviaram para você — para análise ou habilitação. Abra a ficha para ver tudo o que foi feito e mude a situação quando concluir."
+        description="Processos enviados para você ou para o seu setor. Leia o que precisa ser feito, resolva e use “Encaminhar” para mandar ao próximo setor."
       />
+      <Card className="mb-6">
+        <CardHeader icon={<Inbox className="h-4 w-4" />} title={`Processos recebidos (${recebidos.length})`} description="Os mais recentes primeiro. Some da lista quando você encaminhar para outro setor." />
+        {!recebidos.length ? (
+          <EmptyState icon={<Inbox className="h-6 w-6" />} title="Nenhum processo recebido" description="Quando alguém encaminhar um processo para você ou para o seu setor, ele aparece aqui e você recebe um aviso." />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="table-base">
+              <thead><tr><th>Cliente</th><th>Status</th><th>O que fazer</th><th>Enviado por</th><th /></tr></thead>
+              <tbody>
+                {recebidos.map((c) => (
+                  <tr key={c.id}>
+                    <td><Link href={`/clientes/${c.cliente_id}`} className="font-semibold hover:text-brand-600">{c.clientes.nome}</Link><div className="text-xs text-muted">{c.tipo}{c.clientes.documento ? ` · ${maskDocumento(c.clientes.documento)}` : ""}</div></td>
+                    <td><StatusBadge options={CASO_STATUS} value={c.status} /><div className="mt-1 text-[11px] text-muted">{c.encaminhado_para === userId ? "para você" : "para o setor"}</div></td>
+                    <td className="max-w-sm whitespace-pre-line text-sm">{c.encaminhamento_obs ?? "—"}</td>
+                    <td className="whitespace-nowrap text-xs text-muted">{c.encaminhado_por ? nome(c.encaminhado_por) : "—"}<div>{dateTime(c.encaminhado_em)}</div></td>
+                    <td>
+                      <div className="flex items-center gap-1">
+                        {podeMudar && <EncaminharButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
+                        <DossieButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} compacto />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
       {habilitador && (
         <Card className="mb-6">
           <CardHeader icon={<BadgeCheck className="h-4 w-4" />} title={`Fila de habilitação (${hab.length})`} description="Todos os processos “Para habilitação”, os mais antigos primeiro. Habilite com o protocolo do INSS e o estado atual." />

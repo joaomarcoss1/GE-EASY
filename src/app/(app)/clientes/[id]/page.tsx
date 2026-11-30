@@ -32,12 +32,15 @@ import { ExigenciaPrazo } from "@/components/processos/exigencia-prazo";
 import { CASO_FIELDS } from "@/components/processos/caso-fields";
 import { abrirProcessoCliente, editarCaso } from "@/lib/actions/comercial";
 import { novoProcessoFields } from "@/components/processos/novo-processo-fields";
+import { EncaminharButton } from "@/components/processos/encaminhar-button";
+import { HistoricoEncaminhamentos, type Encaminhamento } from "@/components/processos/historico-encaminhamentos";
+import { pessoasPorSetor } from "@/lib/setores";
 import { DossieButton } from "@/components/dossie/dossie-button";
 
 export const metadata: Metadata = { title: "Cliente" };
 
 export default async function ClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; novo_processo?: string }> }) {
-  const { profile } = await requirePermission("clientes.view");
+  const { profile, empresa } = await requirePermission("clientes.view");
   const { id } = await params;
   const { tab = "geral", novo_processo } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -58,8 +61,14 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
     supabase.from("tarefas").select("*").eq("cliente_id", id).order("vencimento", { ascending: true }).limit(50),
     supabase.from("documentos").select("id", { count: "exact", head: true }).eq("cliente_id", id),
   ]);
-  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, pericia_em, avaliacao_em, status, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
+  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
   const casos = casosData ?? [];
+  const [{ data: encData }, pessoas] = await Promise.all([
+    casos.length ? supabase.from("caso_encaminhamentos").select("id, caso_id, de_setor, para_setor, de_status, para_status, destinatario_id, observacao, por, em").eq("cliente_id", id).order("em", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
+    can(profile, "clientes.write") ? pessoasPorSetor(empresa?.id) : Promise.resolve({}),
+  ]);
+  const encPorCaso = new Map<string, Encaminhamento[]>();
+  for (const e of (encData ?? []) as Encaminhamento[]) encPorCaso.set(e.caso_id, [...(encPorCaso.get(e.caso_id) ?? []), e]);
   const canProcessos = can(profile, "processos.view");
   const { data: processosData } = canProcessos
     ? await supabase.from("processos").select("id, titulo, numero_cnj, area, fase, status, parte_contraria, updated_at").eq("cliente_id", id).order("updated_at", { ascending: false })
@@ -275,6 +284,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                     <td className="whitespace-nowrap text-sm">{[c.pericia_em, c.avaliacao_em].filter(Boolean).map((x) => date(x as string)).join(" · ") || "—"}</td>
                     <td>
                       <div className="flex flex-wrap gap-1">
+                        {canWrite && <EncaminharButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
                         {canWrite ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
                         {canWrite && <FormDrawerButton action={editarCaso} fields={CASO_FIELDS} values={{ protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                         <DossieButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} compacto />
@@ -284,6 +294,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                       </div>
                       {(c.protocolo_inss || c.situacao_atual) && <p className="mt-1 max-w-sm text-xs text-muted">{c.protocolo_inss ? `Protocolo ${c.protocolo_inss}` : ""}{c.protocolo_inss && c.situacao_atual ? " · " : ""}{c.situacao_atual ?? ""}</p>}
                       {c.observacoes && <p className="mt-1 max-w-sm text-xs text-muted">{c.observacoes}</p>}
+                      <HistoricoEncaminhamentos itens={encPorCaso.get(c.id) ?? []} nomes={Object.fromEntries([...profiles.entries()].map(([k, p]) => [k, p.full_name ?? ""]))} />
                     </td>
                   </tr>
                 ))}

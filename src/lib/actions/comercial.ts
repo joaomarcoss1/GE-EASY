@@ -10,7 +10,7 @@ import { sanitizeFileName } from "@/components/documentos/mime";
 import { isValidCPF } from "@/lib/validators";
 import { onlyDigits } from "@/lib/format";
 import { can } from "@/lib/rbac";
-import { CASO_STATUS, TIPOS_ACAO, UFS } from "@/lib/constants";
+import { CASO_STATUS, SETORES_PROCESSO, TIPOS_ACAO, UFS } from "@/lib/constants";
 import { dbError, formToObject, guard, isUuid, limitar, registrarAcesso, zodErrors, zs } from "./utils";
 import type { ActionState } from "./types";
 
@@ -314,6 +314,54 @@ export async function alterarStatusCaso(casoId: string, status: string, extra?: 
   revalidatePath("/dashboard");
   if (data?.[0]?.cliente_id) revalidatePath(`/clientes/${data[0].cliente_id}`);
   return { ok: true, message: "Status do processo atualizado." };
+}
+
+const encaminharSchema = z.object({
+  caso_id: zs.requiredUuid("o processo"),
+  setor: zs.enumOf(SETORES_PROCESSO.map((s) => s.value) as [string, ...string[]], "Escolha o setor"),
+  status: zs.enumOf(STATUS, "Escolha o status"),
+  destinatario_id: zs.uuid(),
+  observacao: zs.required("O que precisa ser feito", 1000),
+  protocolo_inss: zs.text(40),
+  situacao_atual: zs.text(300),
+});
+
+/**
+ * Encaminha o processo para outro setor (ou pessoa) com o status que ele leva e o que precisa ser feito.
+ * O banco registra o envio (caso_encaminhamentos), avisa quem recebe e libera o cliente para o destinatário.
+ */
+export async function encaminharCaso(_: ActionState, formData: FormData): Promise<ActionState> {
+  const g = await guard("clientes.write");
+  if ("denied" in g) return g.denied;
+  const parsed = encaminharSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrors(parsed.error);
+  const v = parsed.data;
+  const setor = SETORES_PROCESSO.find((s) => s.value === v.setor)!;
+  if (!setor.status.includes(v.status)) return { error: `O setor ${setor.label} não recebe esse status.`, fieldErrors: { status: "Status de outro setor" } };
+  const limite = await limitar("encaminhar_caso", 120, 3600);
+  if (limite) return limite;
+  const supabase = await createClient();
+  const { data: atual } = await supabase.from("cliente_casos").select("id, cliente_id, status, protocolo_inss, situacao_atual").eq("id", v.caso_id).maybeSingle();
+  if (!atual) return { error: "Processo não encontrado ou sem permissão." };
+  if (v.status === "habilitado") {
+    const protocolo = v.protocolo_inss ?? atual.protocolo_inss ?? null;
+    const situacao = v.situacao_atual ?? atual.situacao_atual ?? null;
+    if (!protocolo || !situacao) {
+      return { error: "Para marcar como habilitado, informe o protocolo do INSS e o estado atual.", fieldErrors: { ...(protocolo ? {} : { protocolo_inss: "Obrigatório" }), ...(situacao ? {} : { situacao_atual: "Obrigatório" }) } };
+    }
+  }
+  // o banco confere que a pessoa enxerga e pode editar o processo agora, e permite mandá-lo para qualquer setor
+  // (inclusive um status que ela não vê, como a habilitação devolvendo para Pendências)
+  const { error } = await supabase.rpc("encaminhar_caso", {
+    p_caso: v.caso_id, p_setor: v.setor, p_status: v.status, p_destinatario: v.destinatario_id, p_obs: v.observacao,
+    p_protocolo: v.protocolo_inss, p_situacao: v.situacao_atual,
+  });
+  if (error) return ["22023", "42501", "23514", "P0001"].includes(error.code ?? "") && error.message ? { error: error.message } : dbError(error);
+  revalidatePath("/administrativo/processos");
+  revalidatePath("/administrativo/encaminhados");
+  revalidatePath("/administrativo");
+  revalidatePath(`/clientes/${atual.cliente_id}`);
+  return { ok: true, message: `Processo encaminhado para ${setor.label}.` };
 }
 
 const casoSchema = z.object({
