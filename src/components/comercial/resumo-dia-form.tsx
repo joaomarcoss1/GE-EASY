@@ -30,9 +30,10 @@ const EXIGENCIAS: { k: Contador; label: string; ajuda: string }[] = [
 ];
 
 /** Resumo do dia em até 2 minutos: números do sistema já sugeridos, ligações em um toque e três observações curtas. */
-export function ResumoDiaForm({ inicial, clientes, sugestao, mostrarExigencias, data, enviadoEm }: {
+export function ResumoDiaForm({ inicial, clientes, clientesExigencia, sugestao, mostrarExigencias, data, enviadoEm }: {
   inicial: ResumoDiaInput;
   clientes: ClienteRapido[];
+  clientesExigencia?: ClienteRapido[];
   sugestao: { processos: number; ligacoes: number; visitas: number; documentos: number; exigencias: number; habilitados: number };
   mostrarExigencias?: boolean;
   data: string;
@@ -105,6 +106,14 @@ export function ResumoDiaForm({ inicial, clientes, sugestao, mostrarExigencias, 
         </div>
       </section>
 
+      {mostrarExigencias && (
+        <ExigenciasResolvidas
+          lista={v.exigencias_detalhe ?? []}
+          clientes={clientesExigencia ?? clientes}
+          onChange={(lista) => setV((s) => ({ ...s, exigencias_detalhe: lista, exigencias_cumpridas: Math.max(s.exigencias_cumpridas ?? 0, lista.length) }))}
+        />
+      )}
+
       <section>
         <h2 className="mb-2 text-sm font-semibold">2. Para quem você ligou <span className="font-normal text-muted">({v.ligacoes_detalhe.length} na lista)</span></h2>
         <div className="space-y-2 rounded-xl border border-line p-3">
@@ -173,3 +182,71 @@ export function ResumoDiaForm({ inicial, clientes, sugestao, mostrarExigencias, 
     </div>
   );
 }
+
+type ExigenciaResolvida = NonNullable<ResumoDiaInput["exigencias_detalhe"]>[number];
+
+/** Exigências resolvidas no dia: o cliente e o documento que resolveu (entram no histórico do cliente). */
+function ExigenciasResolvidas({ lista, clientes, onChange }: { lista: ExigenciaResolvida[]; clientes: ClienteRapido[]; onChange: (l: ExigenciaResolvida[]) => void }) {
+  const [nome, setNome] = useState("");
+  const [documento, setDocumento] = useState(DOCS_EXIGENCIA[0].value);
+  const [obs, setObs] = useState("");
+  const toast = useToast();
+  const porNome = useMemo(() => new Map(clientes.map((c) => [c.nome.toLowerCase(), c])), [clientes]);
+  const adicionar = () => {
+    const n = nome.trim();
+    if (n.length < 2) return toast("Digite o nome do cliente.", "error");
+    const c = porNome.get(n.toLowerCase());
+    const doc = DOCS_EXIGENCIA.find((d) => d.value === documento)?.label ?? documento;
+    onChange([...lista, { id: crypto.randomUUID(), cliente_id: c?.id ?? null, nome: c?.nome ?? n, documento: doc, obs: obs.trim() || null }]);
+    setNome("");
+    setObs("");
+  };
+  return (
+    <section>
+      <h2 className="mb-2 text-sm font-semibold">Exigências resolvidas <span className="font-normal text-muted">({lista.length} na lista · o documento que resolveu cada uma)</span></h2>
+      <div className="space-y-2 rounded-xl border border-line p-3">
+        <div className="grid gap-2 sm:grid-cols-[1.4fr_1fr_auto]">
+          <input list="clientes-exigencia" className="input" placeholder="Cliente (digite e escolha)" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={160}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }} />
+          <datalist id="clientes-exigencia">{clientes.map((c) => <option key={c.id} value={c.nome} />)}</datalist>
+          <select className="input" value={documento} onChange={(e) => setDocumento(e.target.value)} aria-label="Documento que resolveu a exigência">
+            {DOCS_EXIGENCIA.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          </select>
+          <button type="button" onClick={adicionar} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-white hover:bg-accent-600"><Plus className="h-4 w-4" /> Adicionar</button>
+        </div>
+        <input className="input" placeholder="Observação (opcional): ex.: certidão enviada pelo Meu INSS" value={obs} onChange={(e) => setObs(e.target.value)} maxLength={200} />
+        {lista.length > 0 && (
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {lista.map((x) => (
+              <li key={x.id} className="flex items-center gap-2 px-3 py-2 text-sm">
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{x.nome}</span>{!x.cliente_id && <span className="ml-1 text-[11px] text-muted">(não cadastrado)</span>}
+                  <span className="block text-xs text-muted">{x.documento}{x.obs ? ` · ${x.obs}` : ""}</span>
+                </span>
+                <button type="button" aria-label={`Remover ${x.nome}`} className="rounded p-1 text-muted hover:text-red-600" onClick={() => onChange(lista.filter((y) => y.id !== x.id))}><X className="h-4 w-4" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-[11px] text-muted">Cada exigência resolvida de cliente cadastrado entra no histórico dele. O total conta em “Exigências cumpridas”.</p>
+      </div>
+    </section>
+  );
+}
+
+/** Documentos que costumam resolver exigências do INSS. */
+const DOCS_EXIGENCIA = [
+  { value: "procuracao", label: "Procuração assinada" },
+  { value: "prova_rural", label: "Provas da atividade rural" },
+  { value: "autodeclaracao_rural", label: "Autodeclaração rural" },
+  { value: "certidao_nascimento", label: "Certidão de nascimento" },
+  { value: "rg_cpf", label: "RG / CPF" },
+  { value: "comprovante_residencia", label: "Comprovante de residência" },
+  { value: "cnis", label: "Extrato do CNIS" },
+  { value: "ctps", label: "Carteira de trabalho (CTPS)" },
+  { value: "laudo", label: "Laudos e atestados médicos" },
+  { value: "cadunico", label: "CadÚnico" },
+  { value: "vinculo", label: "Prova de vínculo (casamento, filiação)" },
+  { value: "certidao_obito", label: "Certidão de óbito" },
+  { value: "outro", label: "Outro documento" },
+];

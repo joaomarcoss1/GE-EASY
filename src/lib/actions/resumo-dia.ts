@@ -18,6 +18,14 @@ const ligacaoSchema = z.object({
   obs: z.string().trim().max(200).nullable().optional(),
 });
 
+const exigenciaSchema = z.object({
+  id: z.string().regex(UUID_RE),
+  cliente_id: z.string().regex(UUID_RE).nullable().optional(),
+  nome: z.string().trim().min(2, "Informe o cliente").max(160),
+  documento: z.string().trim().min(2, "Informe o documento").max(60),
+  obs: z.string().trim().max(200).nullable().optional(),
+});
+
 const resumoSchema = z.object({
   data: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   processos_novos: n(500),
@@ -29,6 +37,7 @@ const resumoSchema = z.object({
   exigencias_cumpridas: n(500).default(0),
   processos_habilitados: n(500).default(0),
   ligacoes_detalhe: z.array(ligacaoSchema).max(200),
+  exigencias_detalhe: z.array(exigenciaSchema).max(200).default([]),
   avaliacao: z.enum(["otimo", "bom", "regular", "dificil"]).nullable().optional(),
   atividades: texto(1000),
   dificuldades: texto(1000),
@@ -50,10 +59,11 @@ export async function salvarResumoDia(input: ResumoDiaInput): Promise<ActionStat
   const limite = await limitar("resumo_dia", 30, 3600);
   if (limite) return limite;
   const v = parsed.data;
-  const dados = { ...v, ligacoes: Math.max(v.ligacoes, v.ligacoes_detalhe.length), avaliacao: v.avaliacao ?? null };
+  const dados = { ...v, ligacoes: Math.max(v.ligacoes, v.ligacoes_detalhe.length), exigencias_cumpridas: Math.max(v.exigencias_cumpridas, v.exigencias_detalhe.length), avaliacao: v.avaliacao ?? null };
   const supabase = await createClient();
-  const { data: anterior } = await supabase.from("resumos_diarios").select("id, ligacoes_detalhe").eq("usuario_id", g.session.userId).eq("data", v.data).maybeSingle();
+  const { data: anterior } = await supabase.from("resumos_diarios").select("id, ligacoes_detalhe, exigencias_detalhe").eq("usuario_id", g.session.userId).eq("data", v.data).maybeSingle();
   const jaRegistradas = new Set(((anterior?.ligacoes_detalhe ?? []) as { id: string }[]).map((l) => l.id));
+  const exigJa = new Set(((anterior?.exigencias_detalhe ?? []) as { id: string }[]).map((x) => x.id));
   const { error } = anterior
     ? await supabase.from("resumos_diarios").update(dados).eq("id", anterior.id)
     : await supabase.from("resumos_diarios").insert({ ...dados, usuario_id: g.session.userId });
@@ -66,6 +76,14 @@ export async function salvarResumoDia(input: ResumoDiaInput): Promise<ActionStat
       novas.map((l) => ({ cliente_id: l.cliente_id!, tipo: "ligacao", autor_id: g.session.userId, descricao: `Ligação (resumo do dia): ${RESULTADO[l.resultado]}${l.obs ? ` — ${l.obs}` : ""}` })),
     );
     if (e2) console.error("[resumo-dia] histórico", e2.code, e2.message);
+  }
+  // exigências resolvidas: entram no histórico do cliente (uma vez cada)
+  const exigNovas = v.exigencias_detalhe.filter((x) => x.cliente_id && !exigJa.has(x.id));
+  if (exigNovas.length) {
+    const { error: e3 } = await supabase.from("interacoes").insert(
+      exigNovas.map((x) => ({ cliente_id: x.cliente_id!, tipo: "nota", autor_id: g.session.userId, descricao: `Exigência resolvida (resumo do dia): ${x.documento}${x.obs ? ` — ${x.obs}` : ""}` })),
+    );
+    if (e3) console.error("[resumo-dia] exigências", e3.code, e3.message);
   }
   revalidatePath("/comercial/meu-resumo");
   revalidatePath("/comercial/resumo-diario");

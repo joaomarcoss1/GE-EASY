@@ -83,7 +83,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   passa a ver o cliente (`can_access_cliente`). Troca de status comum ajusta o setor sozinha.
 - Checklist do cadastro › "Marcar enviado": RPC `marcar_documento_enviado` (arquivo já anexado ou registro sem arquivo) grava
   `documentos.marcado_enviado/_em/_por`; `situacao_documental` mostra "enviado", conta como entregue (completa o cadastro) e
-  a fila da Central de documentação ignora esses registros.
+  a fila da Central de documentação ignora esses registros. O quadro também lista "Documentos do processo" (procuração assinada e
+  provas rurais) com o mesmo botão; procuração/contrato marcados sem arquivo também ligam as assinaturas do processo.
 - Contrato/procuração anexados valem no processo: gatilho em `documentos` → `sincronizar_assinaturas_cliente()` liga
   `cliente_casos.contrato_assinado`/`procuracao_assinada` (categorias `contrato_assinado`/`contrato`/`procuracao`/`contrato_procuracao`;
   contrato com "procura" no nome conta como procuração; só liga, nunca desliga). Envio de arquivos sugere a categoria pelo nome
@@ -96,7 +97,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Resumo do dia: `resumos_diarios` (um por usuário/dia; só hoje ou ontem), tela `/comercial/meu-resumo`
   (`salvarResumoDia`; ligações para clientes viram `interacoes` uma única vez), gestão em `/comercial/resumo-diario`,
   planilha `/api/resumos`, lembrete `lembrar_resumo_diario()` às 18h. Quem tem `fichas.exigencias` também informa
-  `exigencias_cumpridas` e `processos_habilitados` (sugeridos pelo histórico de status do dia de quem preenche). Meta `ligacoes` = por dia, o maior entre o
+  `exigencias_cumpridas` e `processos_habilitados` (sugeridos pelo histórico de status do dia de quem preenche).
+  Lista `exigencias_detalhe` (cliente + documento que resolveu; vira nota no histórico do cliente, uma vez). Meta `ligacoes` = por dia, o maior entre o
   declarado no resumo e as ligações do histórico.
 - Login por nome de usuário: `profiles.usuario` (único, só o servidor define) e conta com e-mail técnico
   `<usuario>@usuarios.geeasy.invalid` (`src/lib/usuario-login.ts`). `signIn` aceita e-mail ou usuário; criação em

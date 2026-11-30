@@ -20,6 +20,7 @@ interface Resumo {
   exigencias_cumpridas: number;
   processos_habilitados: number;
   ligacoes_detalhe: { id: string; nome: string; resultado: string; cliente_id?: string | null }[];
+  exigencias_detalhe?: { id: string; nome: string; documento: string; obs?: string | null; cliente_id?: string | null }[];
   avaliacao: string | null;
   atividades: string | null;
   dificuldades: string | null;
@@ -87,6 +88,18 @@ export async function ResumosEnviados({ dia, gestao, podeExportar }: { dia: stri
                       {i > 0 && ", "}
                       {l.cliente_id ? <Link href={`/clientes/${l.cliente_id}`} className="font-medium hover:text-brand-600">{l.nome}</Link> : <span className="font-medium">{l.nome}</span>}
                       <span className="text-xs text-muted"> ({optionLabel(LIGACAO_RESULTADOS, l.resultado).toLowerCase()})</span>
+                    </span>
+                  ))}
+                </p>
+              )}
+              {(r.exigencias_detalhe ?? []).length > 0 && (
+                <p className="mt-2 text-sm">
+                  <span className="text-muted">Exigências resolvidas: </span>
+                  {(r.exigencias_detalhe ?? []).map((x, i) => (
+                    <span key={x.id}>
+                      {i > 0 && ", "}
+                      {x.cliente_id ? <Link href={`/clientes/${x.cliente_id}`} className="font-medium hover:text-brand-600">{x.nome}</Link> : <span className="font-medium">{x.nome}</span>}
+                      <span className="text-xs text-muted"> ({x.documento.toLowerCase()})</span>
                     </span>
                   ))}
                 </p>
