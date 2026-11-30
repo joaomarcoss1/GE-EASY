@@ -68,6 +68,29 @@ function maskInput(type: FieldType | undefined, value: string) {
   return value;
 }
 
+/**
+ * CEP com 8 dígitos: busca no ViaCEP e preenche rua, bairro, cidade e UF do mesmo formulário (só os campos vazios,
+ * para não apagar o que a pessoa já digitou). Sem internet ou CEP inexistente: não faz nada.
+ */
+async function preencherPorCep(input: HTMLInputElement) {
+  const cep = input.value.replace(/\D/g, "");
+  const form = input.form;
+  if (cep.length !== 8 || !form) return;
+  try {
+    const r = await fetch(`https://viacep.com.br/ws/${cep}/json/`, { signal: AbortSignal.timeout(6000) });
+    if (!r.ok) return;
+    const j = (await r.json()) as { erro?: boolean; logradouro?: string; bairro?: string; localidade?: string; uf?: string };
+    if (j.erro) return;
+    for (const [nome, valor] of [["endereco", j.logradouro], ["bairro", j.bairro], ["cidade", j.localidade], ["uf", j.uf]] as const) {
+      const el = form.elements.namedItem(nome);
+      if (!valor || !(el instanceof HTMLInputElement || el instanceof HTMLSelectElement) || el.value) continue;
+      el.value = valor;
+    }
+  } catch {
+    /* sem conexão ou tempo esgotado: a pessoa preenche à mão */
+  }
+}
+
 function Field({ field, defaultValue, error }: { field: FieldDef; defaultValue?: Values[string]; error?: string }) {
   const id = `f-${field.name}`;
   const t = field.type ?? "text";
@@ -156,6 +179,7 @@ function Field({ field, defaultValue, error }: { field: FieldDef; defaultValue?:
           step={field.step}
           inputMode={t === "money" || t === "percent" || t === "number" || masked ? "decimal" : undefined}
           onInput={masked ? (e) => ((e.target as HTMLInputElement).value = maskInput(t, (e.target as HTMLInputElement).value)) : undefined}
+          onBlur={t === "cep" ? (e) => void preencherPorCep(e.currentTarget) : undefined}
           className={cn("input", t === "money" && "pl-10", t === "percent" && "pr-9")}
           autoComplete={t === "password" ? "new-password" : t === "email" ? "email" : "off"}
         />

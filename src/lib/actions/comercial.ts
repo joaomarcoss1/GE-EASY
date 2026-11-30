@@ -56,13 +56,20 @@ const clienteComercialSchema = z
     email: zs.text(160).refine((v) => !v || z.string().email().safeParse(v).success, "E-mail inválido"),
     senha_gov: zs.text(100),
     tipo_acao: zs.enumOf(TIPOS, "Selecione o tipo de ação"),
+    cep: zs.text(10),
+    endereco: zs.text(200),
+    numero: zs.text(20),
+    complemento: zs.text(100),
+    bairro: zs.text(100),
     cidade: zs.required("Cidade", 100),
     uf: zs.enumOf(UF_LIST, "Selecione a UF"),
+    ponto_referencia: zs.text(200),
     assessor_id: zs.uuid(),
     lgpd_consentimento: zs.bool(),
   })
   .superRefine((v, ctx) => {
     if (!isValidCPF(v.documento)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["documento"], message: "CPF inválido" });
+    if (v.cep && onlyDigits(v.cep).length !== 8) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["cep"], message: "CEP com 8 dígitos" });
     if (onlyDigits(v.telefone).length < 10) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["telefone"], message: "Telefone com DDD" });
     if (v.telefone_recado && onlyDigits(v.telefone_recado).length < 10) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["telefone_recado"], message: "Telefone com DDD" });
   });
@@ -112,8 +119,14 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
       email: v.email,
       senha_gov_enc: v.senha_gov ? encrypt(v.senha_gov) : null,
       tipo_acao: v.tipo_acao,
+      cep: v.cep ? onlyDigits(v.cep) : null,
+      endereco: v.endereco,
+      numero: v.numero,
+      complemento: v.complemento,
+      bairro: v.bairro,
       cidade: v.cidade,
       uf: v.uf,
+      ponto_referencia: v.ponto_referencia,
       assessor_id: v.assessor_id,
       status: "ativo",
       consultor_id: g.session.userId,

@@ -78,6 +78,7 @@ export interface Cliente {
   complemento: string | null;
   bairro: string | null;
   cidade: string | null;
+  ponto_referencia?: string | null;
   uf: string | null;
   profissao: string | null;
   renda_mensal: number | null;
