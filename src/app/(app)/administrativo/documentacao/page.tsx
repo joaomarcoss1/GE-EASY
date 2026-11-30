@@ -68,7 +68,7 @@ export default async function DocumentacaoPage({ searchParams }: { searchParams:
                 {docs.map((d) => (
                   <tr key={d.id}>
                     <td>
-                      <div className="flex min-w-[240px] max-w-[380px] items-center gap-3">
+                      <div className="flex min-w-[220px] max-w-[320px] items-center gap-3">
                         <DocIcon mime={d.mime_type} />
                         <div className="min-w-0">
                           <p className="break-words font-medium leading-snug" title={d.nome}>{d.nome}</p>
@@ -84,7 +84,7 @@ export default async function DocumentacaoPage({ searchParams }: { searchParams:
                       {d.analise_motivo && <div className="mt-1 max-w-[220px] text-xs text-red-600">{d.analise_motivo}</div>}
                     </td>
                     <td>
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex min-w-[120px] flex-col items-end gap-1">
                         <DocumentoActions id={d.id} nome={d.nome} driveUrl={d.drive_url} canDelete={false} googleReady={false} />
                         {d.analise_status !== "aprovado" && (
                           <ConfirmAction action={aprovarDocumento} id={d.id} danger={false} variant="secondary" size="sm" icon={<CheckCircle2 className="h-4 w-4" />} label="Aprovar" title="Aprovar documento?" message="Confira se o documento está legível, completo e pertence ao cliente." confirmLabel="Aprovar" />
