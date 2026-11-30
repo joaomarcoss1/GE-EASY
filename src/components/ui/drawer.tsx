@@ -63,16 +63,19 @@ export function Modal({ open, onClose, title, children, className }: { open: boo
   }, [open, onClose]);
   if (!open || typeof document === "undefined") return null;
   return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
-      <div className="absolute inset-0 animate-fade-in bg-brand-950/50 backdrop-blur-[2px]" onClick={onClose} />
-      <div className={cn("relative w-full max-w-md animate-pop-in rounded-2xl border border-line bg-surface p-6 shadow-pop", className)}>
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-surface-2" aria-label="Fechar">
-            <X className="h-5 w-5" />
-          </button>
+    // a janela rola quando o conteúdo é maior que a tela (notebook baixo, celular): nada fica cortado
+    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+      <div className="fixed inset-0 animate-fade-in bg-brand-950/50 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="relative flex min-h-full items-center justify-center p-3 sm:p-4">
+        <div className={cn("relative w-full max-w-md animate-pop-in rounded-2xl border border-line bg-surface p-4 shadow-pop sm:p-6", className)}>
+          <div className="mb-4 flex items-start justify-between gap-4">
+            <h2 className="min-w-0 break-words text-lg font-semibold">{title}</h2>
+            <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted hover:bg-surface-2" aria-label="Fechar">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+          {children}
         </div>
-        {children}
       </div>
     </div>,
     document.body,

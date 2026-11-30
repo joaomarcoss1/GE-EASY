@@ -67,7 +67,7 @@ export function DocumentosTable({
                 <div className="flex min-w-[220px] items-center gap-3">
                   <DocIcon mime={d.mime_type} />
                   <span className="min-w-0">
-                    <span className="block max-w-[320px] truncate font-semibold" title={d.nome}>
+                    <span className="block max-w-[360px] break-words font-semibold leading-snug" title={d.nome}>
                       {d.nome}
                     </span>
                     <span className="flex items-center gap-1.5 text-xs text-muted">

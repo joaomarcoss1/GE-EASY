@@ -150,7 +150,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId }: { empresa
                   )}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{i.file.name}</span>
+                  <span className="block break-all font-medium leading-snug">{i.file.name}</span>
                   <span className={cn("block text-xs", i.status === "erro" ? "text-red-600" : "text-muted")}>
                     {formatBytes(i.file.size)} · {i.error ?? STATUS_LABEL[i.status]}
                   </span>

@@ -63,14 +63,21 @@ export default async function DocumentacaoPage({ searchParams }: { searchParams:
         ) : (
           <div className="overflow-x-auto">
             <table className="table-base">
-              <thead><tr><th>Documento</th><th>Cliente</th><th>Categoria</th><th>Enviado</th><th>Situação</th><th className="text-right">Ações</th></tr></thead>
+              <thead><tr><th>Documento e cliente</th><th>Categoria</th><th>Enviado</th><th>Situação</th><th className="text-right">Ações</th></tr></thead>
               <tbody>
                 {docs.map((d) => (
                   <tr key={d.id}>
-                    <td><div className="flex min-w-[220px] items-center gap-3"><DocIcon mime={d.mime_type} /><span className="max-w-[260px] truncate font-medium" title={d.nome}>{d.nome}</span></div></td>
-                    <td><Link href={`/clientes/${d.cliente_id}`} className="font-medium hover:text-brand-600">{clienteNome(d)}</Link></td>
+                    <td>
+                      <div className="flex min-w-[240px] max-w-[380px] items-center gap-3">
+                        <DocIcon mime={d.mime_type} />
+                        <div className="min-w-0">
+                          <p className="break-words font-medium leading-snug" title={d.nome}>{d.nome}</p>
+                          <Link href={`/clientes/${d.cliente_id}`} className="mt-0.5 block text-xs font-semibold text-brand-600 hover:underline dark:text-brand-300">{clienteNome(d)}</Link>
+                        </div>
+                      </div>
+                    </td>
                     <td><CategoriaDocumento id={d.id} categoria={d.categoria} editavel={!!d.cliente_id} /></td>
-                    <td className="text-xs text-muted">{dateTime(d.created_at)}<br />{d.enviado_por ? (nomes.get(d.enviado_por)?.full_name ?? "—") : "—"}</td>
+                    <td className="whitespace-nowrap text-xs text-muted">{dateTime(d.created_at)}<br />{d.enviado_por ? (nomes.get(d.enviado_por)?.full_name ?? "—") : "—"}</td>
                     <td>
                       <StatusBadge options={DOC_ANALISE} value={d.analise_status} />
                       {d.validade && <div className="mt-1 text-xs text-muted">Válido até {date(d.validade)}</div>}

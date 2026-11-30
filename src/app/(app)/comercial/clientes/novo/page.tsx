@@ -8,7 +8,7 @@ import { CadastroClienteForm } from "@/components/comercial/cadastro-cliente-for
 export const metadata: Metadata = { title: "Cadastrar cliente" };
 
 export default async function NovoClienteComercialPage() {
-  await requirePermission("clientes.write");
+  const { empresa } = await requirePermission("clientes.write");
   const supabase = await createClient();
   const { data } = await supabase.from("assessores").select("id, nome").eq("ativo", true).order("nome");
   const assessores = (data ?? []).map((a) => ({ value: a.id as string, label: a.nome as string }));
@@ -21,7 +21,7 @@ export default async function NovoClienteComercialPage() {
       />
       <Card className="max-w-3xl">
         <CardBody>
-          <CadastroClienteForm assessores={assessores} />
+          <CadastroClienteForm assessores={assessores} empresaId={empresa?.id ?? ""} />
         </CardBody>
       </Card>
     </>

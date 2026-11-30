@@ -16,7 +16,8 @@ export function CategoriaDocumento({ id, categoria, editavel }: { id: string; ca
   return (
     <select
       aria-label="Categoria do documento"
-      className="input h-8 w-auto max-w-[220px] py-0 text-xs"
+      className="input h-8 w-44 py-0 pr-7 text-xs"
+      title={optionLabel(DOC_CATEGORIAS, valor)}
       value={valor}
       disabled={pending}
       onChange={(e) => {

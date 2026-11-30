@@ -66,6 +66,9 @@ const clienteComercialSchema = z
     ponto_referencia: zs.text(200),
     assessor_id: zs.uuid(),
     lgpd_consentimento: zs.bool(),
+    // o formulário envia os anexos direto ao Storage depois do cadastro (até 20 MB cada); aqui só a marcação
+    vai_documentos: zs.bool(),
+    vai_contrato: zs.bool(),
   })
   .superRefine((v, ctx) => {
     if (!isValidCPF(v.documento)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["documento"], message: "CPF inválido" });
@@ -93,8 +96,10 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
   if ([...documentos, ...contrato].reduce((total, arquivo) => total + arquivo.bytes.byteLength, 0) > MAX_TOTAL_BYTES) {
     return { error: "Os anexos deste cadastro devem somar no máximo 3 MB. Cadastre o cliente e envie os arquivos maiores pela ficha.", fieldErrors: { documentos: "Total acima de 3 MB" } };
   }
-  const temArquivos = documentos.length + contrato.length > 0;
-  if (temArquivos && !hasServiceRole()) return { error: "Armazenamento de arquivos indisponível no momento. Cadastre sem anexos e envie depois." };
+  const temArquivosServidor = documentos.length + contrato.length > 0;
+  if (temArquivosServidor && !hasServiceRole()) return { error: "Armazenamento de arquivos indisponível no momento. Cadastre sem anexos e envie depois." };
+  const temArquivos = temArquivosServidor || v.vai_documentos || v.vai_contrato;
+  const temContrato = contrato.length > 0 || v.vai_contrato;
 
   const supabase = await createClient();
   let assessorNome: string | null = null;
@@ -160,7 +165,7 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
     cidade: v.cidade,
     uf: v.uf,
     corretor: assessorNome ? assessorNome.toUpperCase().slice(0, 120) : null,
-    contrato_assinado: contrato.length > 0,
+    contrato_assinado: temContrato,
     recebido_em: hoje,
     ano: Number(hoje.slice(0, 4)),
     status: "em_analise",
@@ -169,7 +174,7 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
 
   // Anexos: guardados na pasta do cliente e registrados na central de documentos
   const falhas: string[] = [];
-  if (temArquivos) {
+  if (temArquivosServidor) {
     const admin = createAdminClient();
     const pasta = `empresas/${g.session.empresa!.id}/clientes/${clienteId}`;
     for (const [categoria, lista] of [["documentos_pessoais", documentos], ["contrato_assinado", contrato]] as const) {

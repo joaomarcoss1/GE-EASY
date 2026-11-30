@@ -1,13 +1,20 @@
 "use client";
+import { useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FolderPlus } from "lucide-react";
 import { ResourceForm, type FieldDef } from "@/components/ui/form";
 import { cadastrarClienteComercial } from "@/lib/actions/comercial";
+import { registerDocumento } from "@/lib/actions/documentos";
+import { createClient } from "@/lib/supabase/client";
+import { sanitizeFileName } from "@/components/documentos/mime";
+import type { ActionState } from "@/lib/actions/types";
 import { TIPOS_ACAO, UFS, type Option } from "@/lib/constants";
 import { TERMO_LGPD_VERSAO } from "@/app/(app)/clientes/fields";
 
 const ACEITOS = "application/pdf,image/jpeg,.pdf,.jpg,.jpeg";
+const MAX_MB = 20;
+const MAX_ARQUIVOS = 10;
 
 export function cadastroClienteFields(assessores: Option[]): FieldDef[] {
   return [
@@ -27,8 +34,8 @@ export function cadastroClienteFields(assessores: Option[]): FieldDef[] {
     { name: "cidade", label: "Cidade", required: true, span: 3 },
     { name: "uf", label: "UF", type: "select", options: UFS, required: true, span: 2 },
     { name: "ponto_referencia", label: "Ponto de referência", span: 4, placeholder: "Ex.: perto da escola municipal, zona rural" },
-    { name: "documentos", label: "Documentos do cliente (se houver)", type: "file", multiple: true, placeholder: ACEITOS, span: 6, section: "Anexos", help: "PDF ou JPEG. Neste cadastro, todos os anexos devem somar até 3 MB; envie arquivos maiores pela ficha do cliente." },
-    { name: "contrato", label: "Contrato assinado (se houver)", type: "file", multiple: true, placeholder: ACEITOS, span: 6, help: "PDF ou JPEG. Entra na soma de 3 MB dos anexos deste cadastro." },
+    { name: "documentos", label: "Documentos do cliente (se houver)", type: "file", multiple: true, placeholder: ACEITOS, span: 6, section: "Anexos", help: `PDF ou JPEG, até ${MAX_MB} MB cada arquivo.` },
+    { name: "contrato", label: "Contrato assinado (se houver)", type: "file", multiple: true, placeholder: ACEITOS, span: 6, help: `PDF ou JPEG, até ${MAX_MB} MB cada arquivo.` },
     {
       name: "lgpd_consentimento",
       label: "O titular autorizou o tratamento dos dados para atendimento e contratação (LGPD)",
@@ -41,14 +48,64 @@ export function cadastroClienteFields(assessores: Option[]): FieldDef[] {
   ];
 }
 
-/** Formulário de cadastro do comercial; ao salvar, abre a ficha do cliente. */
-export function CadastroClienteForm({ assessores }: { assessores: Option[] }) {
+const mimeDe = (f: File) => {
+  const ext = (f.name.split(".").pop() ?? "").toLowerCase();
+  if (f.type === "application/pdf" || ext === "pdf") return "application/pdf";
+  if (["image/jpeg", "image/jpg"].includes(f.type) || ext === "jpg" || ext === "jpeg") return "image/jpeg";
+  return null;
+};
+
+/**
+ * Formulário de cadastro do comercial. Os anexos não passam pelo servidor (limite de 4,5 MB da hospedagem):
+ * o cliente é cadastrado primeiro e cada arquivo vai direto do navegador ao Storage (até 20 MB), sendo registrado
+ * e conferido (tipo real do arquivo) por `registerDocumento`. Ao terminar, abre a ficha do cliente.
+ */
+export function CadastroClienteForm({ assessores, empresaId }: { assessores: Option[]; empresaId: string }) {
   const router = useRouter();
+
+  const cadastrar = useCallback(async (prev: ActionState, fd: FormData): Promise<ActionState> => {
+    const arquivos = (campo: string) => fd.getAll(campo).filter((f): f is File => f instanceof File && f.size > 0);
+    const documentos = arquivos("documentos");
+    const contrato = arquivos("contrato");
+    for (const [campo, lista] of [["documentos", documentos], ["contrato", contrato]] as const) {
+      if (lista.length > MAX_ARQUIVOS) return { error: `Envie no máximo ${MAX_ARQUIVOS} arquivos de uma vez.`, fieldErrors: { [campo]: "Arquivos demais" } };
+      for (const f of lista) {
+        if (!mimeDe(f)) return { error: `${f.name}: envie só PDF ou JPEG.`, fieldErrors: { [campo]: "Tipo não aceito" } };
+        if (f.size > MAX_MB * 1024 * 1024) return { error: `${f.name}: o arquivo passa de ${MAX_MB} MB.`, fieldErrors: { [campo]: `Acima de ${MAX_MB} MB` } };
+      }
+    }
+    // o servidor recebe só os dados; os arquivos seguem depois, direto ao Storage
+    fd.delete("documentos");
+    fd.delete("contrato");
+    if (documentos.length) fd.set("vai_documentos", "true");
+    if (contrato.length) fd.set("vai_contrato", "true");
+    const r = await cadastrarClienteComercial(prev, fd);
+    if (!r.ok || !r.id || !(documentos.length + contrato.length)) return r;
+
+    const supabase = createClient();
+    const falhas: string[] = [];
+    for (const [categoria, lista] of [["documentos_pessoais", documentos], ["contrato_assinado", contrato]] as const) {
+      for (const f of lista) {
+        const path = `empresas/${empresaId}/clientes/${r.id}/${crypto.randomUUID()}-${sanitizeFileName(f.name)}`;
+        const { error } = await supabase.storage.from("documentos").upload(path, f, { contentType: mimeDe(f)!, upsert: false, cacheControl: "3600" });
+        if (error) { falhas.push(f.name); continue; }
+        const reg = await registerDocumento({ cliente_id: r.id, processo_id: null, storage_path: path, nome: f.name.slice(0, 255), categoria });
+        if (!reg.ok) falhas.push(f.name);
+      }
+    }
+    const enviados = documentos.length + contrato.length - falhas.length;
+    return {
+      ...r,
+      message: falhas.length
+        ? `Cliente cadastrado, mas ${falhas.length} arquivo(s) não foram enviados: ${falhas.join(", ")}. Envie de novo na ficha do cliente, aba Documentos.`
+        : `Cliente cadastrado com ${enviados} anexo(s).`,
+    };
+  }, [empresaId]);
+
   return (
     <ResourceForm
-      action={cadastrarClienteComercial}
+      action={cadastrar}
       fields={cadastroClienteFields(assessores)}
-      maxTotalFileBytes={3 * 1024 * 1024}
       submitLabel="Cadastrar cliente"
       onSuccess={(s) => s.id && router.push(`/clientes/${s.id}`)}
       errorExtra={(s) =>

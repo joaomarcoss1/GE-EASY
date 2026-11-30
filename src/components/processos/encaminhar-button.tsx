@@ -94,15 +94,17 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
 
           <fieldset>
             <legend className="label">1. Para qual setor?</legend>
-            <div className="grid gap-2 sm:grid-cols-2" role="radiogroup">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup">
               {SETORES_PROCESSO.map((s) => (
-                <button key={s.value} type="button" role="radio" aria-checked={destino === s.value} onClick={() => escolherSetor(s.value)}
-                  className={cn("rounded-xl border-2 px-3 py-2.5 text-left transition", destino === s.value ? COR[s.value] : "border-line hover:bg-surface-2")}>
-                  <span className="block text-sm font-bold">{s.label}{setor === s.value && <span className="ml-1.5 text-[11px] font-semibold text-muted">(setor atual)</span>}</span>
-                  <span className="block text-xs text-muted">{s.descricao}</span>
+                <button key={s.value} type="button" role="radio" aria-checked={destino === s.value} onClick={() => escolherSetor(s.value)} title={s.descricao}
+                  className={cn("min-w-0 rounded-xl border-2 px-2.5 py-2 text-left transition", destino === s.value ? COR[s.value] : "border-line hover:bg-surface-2")}>
+                  <span className="block text-sm font-bold leading-tight">{s.label}</span>
+                  {setor === s.value && <span className="block text-[10.5px] font-semibold text-muted">setor atual</span>}
+                  <span className="mt-0.5 hidden text-[11px] leading-snug text-muted sm:block">{s.descricao}</span>
                 </button>
               ))}
             </div>
+            <p className="mt-1.5 text-xs text-muted sm:hidden">{opcoes.descricao}</p>
           </fieldset>
 
           <div className="grid gap-3 sm:grid-cols-2">
@@ -136,7 +138,7 @@ export function EncaminharButton({ casoId, cliente, tipo, status, setor, pessoas
             {state.fieldErrors?.observacao && <span className="mt-1 block text-xs text-red-600">{state.fieldErrors.observacao}</span>}
           </label>
 
-          <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+          <div className="flex flex-col-reverse gap-3 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs text-muted">Quem recebe é avisado no sino e vê o processo em “Encaminhados para mim”.</p>
             <Enviar />
           </div>

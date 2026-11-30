@@ -21,7 +21,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Cadastro enxuto do cliente: `/comercial/clientes/novo` → `cadastrarClienteComercial` (`actions/comercial.ts`): senha gov
   cifrada em `clientes.senha_gov_enc` (nunca enviar ao navegador; ver com `verSenhaGov`, auditado), anexos só PDF/JPEG,
   e abre o processo em `cliente_casos` com status `em_analise`. Endereço completo (CEP, rua, número, complemento, bairro, cidade, UF,
-  `ponto_referencia`); campo `cep` do `ResourceForm` preenche rua/bairro/cidade/UF pelo ViaCEP (só campos vazios).
+  `ponto_referencia`); anexos do cadastro vão do navegador direto ao Storage (até 20 MB cada, `registerDocumento`), o servidor só
+  recebe `vai_documentos`/`vai_contrato`; campo `cep` do `ResourceForm` preenche rua/bairro/cidade/UF pelo ViaCEP (só campos vazios).
 - Status de `cliente_casos` (`CASO_STATUS`): em_analise, pendencia, exigencia, habilitado, deferido, indeferido,
   aguardando_idade, judicializado, arquivo_morto, outros. Definidos pela equipe (`alterarStatusCaso`).
   `pendencia`/`exigencia`/`em_analise` só com `processos.status_restritos` (política RLS restritiva).
