@@ -121,12 +121,12 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
             {exigidos.length === 0 ? (
               <p className="text-sm text-muted">Nenhum documento exigido para este tipo de cliente (Configurações › Documentação).</p>
             ) : (
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="grid gap-2 2xl:grid-cols-2">
                 {exigidos.map((e) => {
                   const v = SITUACAO_DOC[e.situacao] ?? SITUACAO_DOC.faltando;
                   return (
                     <li key={e.categoria} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
-                      <span className="flex min-w-0 flex-1 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0 break-words">{e.nome}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
+                      <span className="flex min-w-[11rem] flex-1 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0">{e.nome}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         <Badge tone={v.tone}>{v.label}</Badge>
                         {podeMarcar && ["faltando", "recusado", "vencido"].includes(e.situacao) && (
