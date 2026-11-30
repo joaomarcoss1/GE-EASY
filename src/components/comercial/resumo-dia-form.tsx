@@ -8,7 +8,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
 
 type Ligacao = ResumoDiaInput["ligacoes_detalhe"][number];
-type Contador = "processos_novos" | "processos_trabalhados" | "ligacoes" | "visitas" | "documentos_coletados" | "pendencias_resolvidas" | "exigencias_cumpridas";
+type Contador = "processos_novos" | "processos_trabalhados" | "ligacoes" | "visitas" | "documentos_coletados" | "pendencias_resolvidas" | "exigencias_cumpridas" | "processos_habilitados";
 
 export interface ClienteRapido {
   id: string;
@@ -24,13 +24,16 @@ const CONTADORES: { k: Contador; label: string; ajuda: string }[] = [
   { k: "documentos_coletados", label: "Documentos coletados", ajuda: "" },
   { k: "pendencias_resolvidas", label: "Pendências resolvidas", ajuda: "" },
 ];
-const EXIGENCIAS: { k: Contador; label: string; ajuda: string } = { k: "exigencias_cumpridas", label: "Exigências cumpridas", ajuda: "Processos que saíram de exigência hoje" };
+const EXIGENCIAS: { k: Contador; label: string; ajuda: string }[] = [
+  { k: "exigencias_cumpridas", label: "Exigências cumpridas", ajuda: "Processos que saíram de exigência hoje" },
+  { k: "processos_habilitados", label: "Processos habilitados", ajuda: "Habilitados por você hoje" },
+];
 
 /** Resumo do dia em até 2 minutos: números do sistema já sugeridos, ligações em um toque e três observações curtas. */
 export function ResumoDiaForm({ inicial, clientes, sugestao, mostrarExigencias, data, enviadoEm }: {
   inicial: ResumoDiaInput;
   clientes: ClienteRapido[];
-  sugestao: { processos: number; ligacoes: number; visitas: number; documentos: number; exigencias: number };
+  sugestao: { processos: number; ligacoes: number; visitas: number; documentos: number; exigencias: number; habilitados: number };
   mostrarExigencias?: boolean;
   data: string;
   enviadoEm: string | null;
@@ -44,7 +47,7 @@ export function ResumoDiaForm({ inicial, clientes, sugestao, mostrarExigencias, 
   const porNome = useMemo(() => new Map(clientes.map((c) => [c.nome.toLowerCase(), c])), [clientes]);
   const set = <K extends keyof ResumoDiaInput>(k: K, valor: ResumoDiaInput[K]) => setV((s) => ({ ...s, [k]: valor }));
   const total = Math.max(v.ligacoes, v.ligacoes_detalhe.length);
-  const contadores = mostrarExigencias || (v.exigencias_cumpridas ?? 0) > 0 ? [...CONTADORES, EXIGENCIAS] : CONTADORES;
+  const contadores = mostrarExigencias || (v.exigencias_cumpridas ?? 0) > 0 || (v.processos_habilitados ?? 0) > 0 ? [...CONTADORES, ...EXIGENCIAS] : CONTADORES;
 
   const addLigacao = () => {
     const n = nome.trim();
@@ -71,7 +74,7 @@ export function ResumoDiaForm({ inicial, clientes, sugestao, mostrarExigencias, 
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-brand-50 px-4 py-3 text-sm text-brand-900 dark:bg-brand-900/30 dark:text-brand-100">
         <Sparkles className="h-4 w-4 shrink-0" />
-        <span>O sistema registrou hoje: <b>{sugestao.processos}</b> processo(s) cadastrado(s), <b>{sugestao.ligacoes}</b> ligação(ões) no histórico, <b>{sugestao.visitas}</b> visita(s){mostrarExigencias ? ", " : " e "}<b>{sugestao.documentos}</b> documento(s){mostrarExigencias && <> e <b>{sugestao.exigencias}</b> exigência(s) cumprida(s)</>}. Já preenchemos para você.</span>
+        <span>O sistema registrou hoje: <b>{sugestao.processos}</b> processo(s) cadastrado(s), <b>{sugestao.ligacoes}</b> ligação(ões) no histórico, <b>{sugestao.visitas}</b> visita(s){mostrarExigencias ? ", " : " e "}<b>{sugestao.documentos}</b> documento(s){mostrarExigencias && <>, <b>{sugestao.exigencias}</b> exigência(s) cumprida(s) e <b>{sugestao.habilitados}</b> processo(s) habilitado(s)</>}. Já preenchemos para você.</span>
       </div>
 
       <section>

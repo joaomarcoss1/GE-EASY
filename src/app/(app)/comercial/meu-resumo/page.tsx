@@ -25,7 +25,7 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
   const fim = `${addDays(dia, 1)}T00:00:00-03:00`;
   const supabase = await createClient();
   const mostrarExigencias = can(profile, "fichas.exigencias");
-  const [{ data: atual }, { count: processos }, { count: ligacoes }, { count: visitas }, { count: documentos }, { data: cli }, { count: exigencias }] = await Promise.all([
+  const [{ data: atual }, { count: processos }, { count: ligacoes }, { count: visitas }, { count: documentos }, { data: cli }, { count: exigencias }, { count: habilitados }] = await Promise.all([
     supabase.from("resumos_diarios").select("*").eq("usuario_id", userId).eq("data", dia).maybeSingle(),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("consultor_id", userId).gte("created_at", ini).lt("created_at", fim),
     supabase.from("interacoes").select("id", { count: "exact", head: true }).eq("autor_id", userId).eq("tipo", "ligacao").gte("created_at", ini).lt("created_at", fim),
@@ -37,19 +37,23 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
       ? supabase.from("cliente_casos_historico").select("id", { count: "exact", head: true }).eq("usuario_id", userId).eq("de", "exigencia")
           .not("para", "in", "(exigencia,arquivo_morto,indeferido)").gte("em", ini).lt("em", fim)
       : Promise.resolve({ count: 0 }),
+    // processos que a própria pessoa marcou como habilitados hoje
+    mostrarExigencias
+      ? supabase.from("cliente_casos_historico").select("id", { count: "exact", head: true }).eq("usuario_id", userId).eq("para", "habilitado").gte("em", ini).lt("em", fim)
+      : Promise.resolve({ count: 0 }),
   ]);
-  const sugestao = { processos: processos ?? 0, ligacoes: ligacoes ?? 0, visitas: visitas ?? 0, documentos: documentos ?? 0, exigencias: exigencias ?? 0 };
+  const sugestao = { processos: processos ?? 0, ligacoes: ligacoes ?? 0, visitas: visitas ?? 0, documentos: documentos ?? 0, exigencias: exigencias ?? 0, habilitados: habilitados ?? 0 };
   const clientes: ClienteRapido[] = (cli ?? []).map((c) => ({ id: c.id as string, nome: c.nome as string, telefone: (c.whatsapp || c.telefone) as string | null }));
   const r = atual as (ResumoDiaInput & { enviado_em: string }) | null;
   const inicial: ResumoDiaInput = r
     ? {
         data: dia, processos_novos: r.processos_novos, processos_trabalhados: r.processos_trabalhados, ligacoes: r.ligacoes, visitas: r.visitas,
-        documentos_coletados: r.documentos_coletados, pendencias_resolvidas: r.pendencias_resolvidas, exigencias_cumpridas: r.exigencias_cumpridas ?? 0, ligacoes_detalhe: r.ligacoes_detalhe ?? [],
+        documentos_coletados: r.documentos_coletados, pendencias_resolvidas: r.pendencias_resolvidas, exigencias_cumpridas: r.exigencias_cumpridas ?? 0, processos_habilitados: r.processos_habilitados ?? 0, ligacoes_detalhe: r.ligacoes_detalhe ?? [],
         avaliacao: r.avaliacao ?? null, atividades: r.atividades ?? "", dificuldades: r.dificuldades ?? "", plano_amanha: r.plano_amanha ?? "",
       }
     : {
         data: dia, processos_novos: sugestao.processos, processos_trabalhados: 0, ligacoes: sugestao.ligacoes, visitas: sugestao.visitas,
-        documentos_coletados: sugestao.documentos, pendencias_resolvidas: 0, exigencias_cumpridas: sugestao.exigencias, ligacoes_detalhe: [], avaliacao: null, atividades: "", dificuldades: "", plano_amanha: "",
+        documentos_coletados: sugestao.documentos, pendencias_resolvidas: 0, exigencias_cumpridas: sugestao.exigencias, processos_habilitados: sugestao.habilitados, ligacoes_detalhe: [], avaliacao: null, atividades: "", dificuldades: "", plano_amanha: "",
       };
   const aba = "rounded-lg px-3 py-1.5 text-sm font-semibold";
 

@@ -697,6 +697,7 @@ export const ASSESSOR_CATEGORIAS: Option[] = [
   { value: "consultor", label: "Consultor", tone: "brand" },
   { value: "corretor", label: "Corretor", tone: "accent" },
   { value: "diretoria", label: "Diretoria", tone: "violet" },
+  { value: "administrativo", label: "Administrativo (G7)", tone: "slate" },
 ];
 export const ROTA_OBJETIVOS: Option[] = [
   { value: "prospeccao", label: "Prospecção de clientes", tone: "brand" },

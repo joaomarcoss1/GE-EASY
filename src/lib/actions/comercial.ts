@@ -417,7 +417,7 @@ const assessorSchema = z
     nome: zs.required("Nome completo", 200),
     cpf: zs.text(14),
     telefone: zs.text(20),
-    categoria: zs.enumOf(["consultor", "corretor", "diretoria"], "Escolha a categoria"),
+    categoria: zs.enumOf(["consultor", "corretor", "diretoria", "administrativo"], "Escolha a categoria"),
     apelidos: zs.text(300),
     email: zs.text(160).refine((v) => !v || z.string().email().safeParse(v).success, "E-mail inválido"),
     acordo_comercial: zs.enumOf(["sim", "nao"], "Informe se tem acordo comercial"),

@@ -123,7 +123,7 @@ export default async function AssessoresPage({ searchParams }: { searchParams: P
               <tbody>
                 {lista.map((a) => (
                   <tr key={a.id} className={a.ativo ? "" : "opacity-60"}>
-                    <td className="font-semibold">{a.nome}{!a.ativo && <Badge tone="slate" className="ml-2">inativo</Badge>}<div className="mt-0.5 flex flex-wrap gap-1 text-xs font-normal"><Badge tone={a.categoria === "corretor" ? "accent" : a.categoria === "diretoria" ? "violet" : "brand"}>{optionLabel(ASSESSOR_CATEGORIAS, a.categoria)}</Badge>{a.apelidos.length > 0 && <span className="text-muted">planilha: {a.apelidos.join(", ")}</span>}</div></td>
+                    <td className="font-semibold">{a.nome}{!a.ativo && <Badge tone="slate" className="ml-2">inativo</Badge>}<div className="mt-0.5 flex flex-wrap gap-1 text-xs font-normal"><Badge tone={a.categoria === "corretor" ? "accent" : a.categoria === "diretoria" ? "violet" : a.categoria === "administrativo" ? "slate" : "brand"}>{optionLabel(ASSESSOR_CATEGORIAS, a.categoria)}</Badge>{a.apelidos.length > 0 && <span className="text-muted">planilha: {a.apelidos.join(", ")}</span>}</div></td>
                     <td className="whitespace-nowrap text-sm">{a.cpf ? maskDocumento(a.cpf) : "—"}</td>
                     <td className="text-sm">{a.telefone ? maskPhone(a.telefone) : "—"}{a.email && <div className="text-xs text-muted">{a.email}</div>}</td>
                     <td>{a.acordo_comercial ? <Badge tone="green">Sim</Badge> : <Badge tone="slate">Não</Badge>}</td>

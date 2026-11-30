@@ -18,6 +18,7 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 ## Comercial, assessores e processos (reestruturação 2026-11)
 - A área `consultor` (enum) aparece como **Comercial**; pessoas que trazem clientes são **assessores** (tabela `assessores`,
   CPF, contato, comprovante em `empresas/<id>/assessores/<id>/`, `acordo_comercial`). Gerir: `consultores.manage`.
+  Assessor da empresa "Administrativo G7" (categoria `administrativo`) recebe clientes de assessor que saiu ou não pode atender.
 - Cadastro enxuto do cliente: `/comercial/clientes/novo` → `cadastrarClienteComercial` (`actions/comercial.ts`): senha gov
   cifrada em `clientes.senha_gov_enc` (nunca enviar ao navegador; ver com `verSenhaGov`, auditado), anexos só PDF/JPEG,
   e abre o processo em `cliente_casos` com status `em_analise`. Endereço completo (CEP, rua, número, complemento, bairro, cidade, UF,
@@ -95,7 +96,7 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Resumo do dia: `resumos_diarios` (um por usuário/dia; só hoje ou ontem), tela `/comercial/meu-resumo`
   (`salvarResumoDia`; ligações para clientes viram `interacoes` uma única vez), gestão em `/comercial/resumo-diario`,
   planilha `/api/resumos`, lembrete `lembrar_resumo_diario()` às 18h. Quem tem `fichas.exigencias` também informa
-  `exigencias_cumpridas` (sugerido pelo histórico de status do dia, mesma regra da meta). Meta `ligacoes` = por dia, o maior entre o
+  `exigencias_cumpridas` e `processos_habilitados` (sugeridos pelo histórico de status do dia de quem preenche). Meta `ligacoes` = por dia, o maior entre o
   declarado no resumo e as ligações do histórico.
 - Login por nome de usuário: `profiles.usuario` (único, só o servidor define) e conta com e-mail técnico
   `<usuario>@usuarios.geeasy.invalid` (`src/lib/usuario-login.ts`). `signIn` aceita e-mail ou usuário; criação em

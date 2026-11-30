@@ -21,7 +21,7 @@ const schema = z
   .superRefine((v, ctx) => {
     if (v.alvo === "assessor" && !v.assessor_id) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["assessor_id"], message: "Escolha o assessor" });
     if (v.alvo === "usuario" && !v.usuario_id) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["usuario_id"], message: "Escolha o funcionário" });
-    if (v.alvo === "categoria" && !["consultor", "corretor", "diretoria"].includes(v.categoria ?? "")) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["categoria"], message: "Escolha a categoria" });
+    if (v.alvo === "categoria" && !["consultor", "corretor", "diretoria", "administrativo"].includes(v.categoria ?? "")) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["categoria"], message: "Escolha a categoria" });
     if (v.indicador === "ligacoes" && v.alvo === "empresa") ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["alvo"], message: "Ligações são medidas por pessoa: escolha um assessor ou uma categoria" });
   })
   .transform((v) => ({
