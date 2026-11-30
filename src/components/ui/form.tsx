@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useCallback, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 import dynamic from "next/dynamic";
 import { AlertCircle } from "lucide-react";
@@ -35,6 +35,8 @@ export interface FieldDef {
 }
 
 export type Values = Record<string, string | number | boolean | string[] | null | undefined>;
+/** Estado do formulário: o da ação + o que foi digitado no último envio com erro (para não perder o preenchimento). */
+type Estado = ActionState & { enviados?: Values; envio?: number };
 
 export function SubmitButton({ children, variant = "primary", className }: { children: React.ReactNode; variant?: "primary" | "accent" | "danger"; className?: string }) {
   const { pending } = useFormStatus();
@@ -213,7 +215,27 @@ export function ResourceForm({
   /** Impede que um formulário com arquivos ultrapasse o payload aceito pela hospedagem. */
   maxTotalFileBytes?: number;
 }) {
-  const [state, formAction] = useActionState(action, {});
+  // Depois de um erro, o React limpa o formulário: guardamos o que foi digitado (menos senhas e arquivos)
+  // para remontar os campos já preenchidos e a pessoa só corrigir o que faltou.
+  const enviarComMemoria = useCallback(
+    async (prev: Estado, fd: FormData): Promise<Estado> => {
+      const r = await action(prev, fd);
+      if (r.ok) return r;
+      const enviados: Values = {};
+      for (const f of fields) {
+        const t = f.type ?? "text";
+        if (t === "file" || t === "password" || t === "hidden") continue;
+        if (t === "checkbox") enviados[f.name] = fd.get(f.name) === "on" || fd.get(f.name) === "true";
+        else if (t === "multiselect") enviados[f.name] = fd.getAll(`${f.name}[]`).filter((x): x is string => typeof x === "string");
+        else if (t === "local") for (const n of f.name.split(",")) { const x = fd.get(n); if (typeof x === "string") enviados[n] = x; }
+        else { const x = fd.get(f.name); if (typeof x === "string") enviados[f.name] = x; }
+      }
+      return { ...r, enviados, envio: (prev.envio ?? 0) + 1 };
+    },
+    [action, fields],
+  );
+  const [state, formAction] = useActionState<Estado, FormData>(enviarComMemoria, {});
+  const valores: Values | undefined = state.enviados ? { ...values, ...state.enviados } : values;
   const toast = useToast();
   const last = useRef<ActionState | null>(null);
 
@@ -250,7 +272,7 @@ export function ResourceForm({
           {errorExtra?.(state)}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">
+      <div key={state.envio ?? 0} className="grid grid-cols-1 gap-4 sm:grid-cols-6">
         {fields.map((f) => {
           const header = f.section && f.section !== lastSection ? f.section : null;
           lastSection = f.section ?? lastSection;
@@ -258,7 +280,7 @@ export function ResourceForm({
             <FieldWithSection key={f.name} header={header}>
               <Field
                 field={f}
-                defaultValue={f.type === "local" ? f.name.split(",").map((n) => values?.[n] ?? "").join(",") : values?.[f.name]}
+                defaultValue={f.type === "local" ? f.name.split(",").map((n) => valores?.[n] ?? "").join(",") : valores?.[f.name]}
                 error={state.fieldErrors?.[f.type === "local" ? f.name.split(",")[0] : f.name]}
               />
             </FieldWithSection>
