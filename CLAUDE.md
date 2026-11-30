@@ -80,6 +80,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   lista de processos, Encaminhados para mim) → `encaminharCaso` → RPC `encaminhar_caso` (definer: confere que a pessoa vê e pode
   editar o processo e deixa enviar para qualquer setor). Gatilhos gravam `caso_encaminhamentos` e avisam quem recebe; quem recebe
   passa a ver o cliente (`can_access_cliente`). Troca de status comum ajusta o setor sozinha.
+- Checklist do cadastro › "Marcar enviado": RPC `marcar_documento_enviado` (arquivo já anexado ou registro sem arquivo) grava
+  `documentos.marcado_enviado/_em/_por`; `situacao_documental` mostra "enviado", conta como entregue (completa o cadastro) e
+  a fila da Central de documentação ignora esses registros.
 - Inconsistências: `inconsistencias_processos()`/`inconsistencias_rotas()` (invoker), tela `/administrativo/inconsistencias`.
 - Planilhas: `src/lib/planilha` (exceljs, logo embutida, cabeçalho, data/autor). Exportações devolvem .xlsx (`?formato=csv` legado).
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,

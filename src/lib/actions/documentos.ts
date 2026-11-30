@@ -196,8 +196,8 @@ const marcarEnviadoSchema = z.object({
 
 /**
  * Marca um documento exigido do cadastro como enviado. Duas formas: indicar qual arquivo já anexado ao cliente
- * corresponde a ele (muda só a categoria do arquivo) ou registrar que foi entregue sem arquivo no sistema
- * (papel, WhatsApp). Nos dois casos o documento fica "Enviado" e a conferência continua na Central de documentação.
+ * corresponde a ele (muda a categoria do arquivo) ou registrar que foi entregue sem arquivo (papel, WhatsApp).
+ * Nos dois casos fica só registrado como "Enviado" (quem e quando), conta como entregue e não entra na conferência.
  */
 export async function marcarDocumentoEnviado(_: ActionState, formData: FormData): Promise<ActionState> {
   const g = await guard("clientes.write");
@@ -206,20 +206,10 @@ export async function marcarDocumentoEnviado(_: ActionState, formData: FormData)
   if (!parsed.success) return zodErrors(parsed.error);
   const v = parsed.data;
   const supabase = await createClient();
-  const { data: cliente } = await supabase.from("clientes").select("id").eq("id", v.cliente_id).maybeSingle();
-  if (!cliente) return { error: "Cliente não encontrado ou sem acesso." };
   const nomeTipo = DOC_CATEGORIAS.find((c) => c.value === v.categoria)?.label ?? "Documento";
-
-  if (v.documento_id) {
-    const { data: doc } = await supabase.from("documentos").select("id").eq("id", v.documento_id).eq("cliente_id", v.cliente_id).is("excluido_em", null).maybeSingle();
-    if (!doc) return { error: "Arquivo não encontrado neste cliente.", fieldErrors: { documento_id: "Escolha um arquivo deste cliente" } };
-    const { error } = await supabase.rpc("reclassificar_documento", { p_doc: v.documento_id, p_categoria: v.categoria });
-    if (error) return { error: error.code === "42501" || error.code === "22023" ? error.message : "Não foi possível marcar o documento." };
-  } else {
-    const nome = `${nomeTipo} — entregue sem arquivo${v.observacao ? `: ${v.observacao}` : ""}`.slice(0, 255);
-    const { error } = await supabase.from("documentos").insert({ cliente_id: v.cliente_id, categoria: v.categoria, nome, storage_path: null, enviado_por: g.session.userId });
-    if (error) return dbError(error);
-  }
+  // só registra o envio (quem e quando): não vai para a fila de conferência da Central de documentação
+  const { error } = await supabase.rpc("marcar_documento_enviado", { p_cliente: v.cliente_id, p_categoria: v.categoria, p_doc: v.documento_id, p_obs: v.observacao });
+  if (error) return ["42501", "22023"].includes(error.code ?? "") && error.message ? { error: error.message } : dbError(error);
   revalidatePath(`/clientes/${v.cliente_id}`);
   revalidatePath("/administrativo/documentacao");
   return { ok: true, message: `${nomeTipo} marcado como enviado.` };

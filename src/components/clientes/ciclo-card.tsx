@@ -16,11 +16,14 @@ interface Exigido {
   categoria: string;
   nome: string;
   obrigatorio: boolean;
-  situacao: "aprovado" | "em_analise" | "recusado" | "vencido" | "faltando";
+  situacao: "aprovado" | "enviado" | "em_analise" | "recusado" | "vencido" | "faltando";
+  enviado_em?: string | null;
+  enviado_por?: string | null;
 }
 
 const SITUACAO_DOC: Record<Exigido["situacao"], { label: string; tone: "green" | "amber" | "red" | "slate"; icon: typeof CheckCircle2 }> = {
   aprovado: { label: "Aprovado", tone: "green", icon: CheckCircle2 },
+  enviado: { label: "Enviado", tone: "green", icon: CheckCircle2 },
   em_analise: { label: "Em análise", tone: "amber", icon: CircleDashed },
   recusado: { label: "Recusado", tone: "red", icon: FileWarning },
   vencido: { label: "Vencido", tone: "red", icon: FileWarning },
@@ -126,7 +129,7 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
                   const v = SITUACAO_DOC[e.situacao] ?? SITUACAO_DOC.faltando;
                   return (
                     <li key={e.categoria} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2 text-sm">
-                      <span className="flex min-w-[11rem] flex-1 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0">{e.nome}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
+                      <span className="flex min-w-[11rem] flex-1 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0">{e.nome}{e.situacao === "enviado" && e.enviado_em && <span className="block text-[11px] text-muted">enviado em {dateTime(e.enviado_em)}{e.enviado_por ? ` · marcado por ${nome(e.enviado_por)}` : ""}</span>}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
                       <span className="flex shrink-0 items-center gap-1.5">
                         <Badge tone={v.tone}>{v.label}</Badge>
                         {podeMarcar && ["faltando", "recusado", "vencido"].includes(e.situacao) && (
@@ -134,7 +137,7 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
                             action={marcarDocumentoEnviado}
                             hidden={{ cliente_id: cliente.id, categoria: e.categoria }}
                             title={`Marcar como enviado: ${e.nome}`}
-                            description="O documento fica “Enviado” e a conferência continua na Central de documentação."
+                            description="Fica registrado que o documento foi enviado (por quem e quando). Ele conta como entregue e não vai para a conferência."
                             label="Marcar enviado"
                             icon="none"
                             size="sm"

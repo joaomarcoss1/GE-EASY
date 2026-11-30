@@ -43,7 +43,7 @@ export default async function DocumentacaoPage({ searchParams }: { searchParams:
     .select("id, nome, categoria, mime_type, created_at, enviado_por, analise_status, analise_motivo, validade, drive_url, cliente_id, clientes(nome, status_cadastro)", { count: "exact" })
     .not("cliente_id", "is", null)
     .range(from, to);
-  if (fila === "fila") q = q.in("analise_status", ["enviado", "em_analise"]).order("created_at", { ascending: true });
+  if (fila === "fila") q = q.in("analise_status", ["enviado", "em_analise"]).eq("marcado_enviado", false).order("created_at", { ascending: true });
   else if (fila === "vencendo") q = q.eq("analise_status", "aprovado").gte("validade", hoje).lte("validade", em30).order("validade");
   else q = q.eq("analise_status", fila).order("created_at", { ascending: false });
   const [{ data, count }, nomes] = await Promise.all([q, getProfileMap()]);

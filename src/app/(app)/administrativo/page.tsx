@@ -39,7 +39,7 @@ export default async function AdministrativoPage() {
   // metas e movimentações de todos: só master e "metas.ver_equipe"; os demais veem só as próprias
   const verEquipe = can(profile, "metas.ver_equipe");
   const [{ count: fila }, { count: transferidos }, { count: vencendo }, pendentes, { data: recentes }, { data: encaminhamentos }, nomes] = await Promise.all([
-    supabase.from("documentos").select("id", { count: "exact", head: true }).in("analise_status", ["enviado", "em_analise"]).not("cliente_id", "is", null),
+    supabase.from("documentos").select("id", { count: "exact", head: true }).in("analise_status", ["enviado", "em_analise"]).eq("marcado_enviado", false).not("cliente_id", "is", null),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("status_cadastro", "transferido_administrativo"),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("status_cadastro", "pendente_documentacao").lte("prazo_documentacao", somaDias(hoje, 7)),
     fetchAll<{ consultor_id: string | null }>((from, to) => supabase.from("clientes").select("consultor_id").eq("status_cadastro", "pendente_documentacao").eq("carteira", "consultor").range(from, to)),
