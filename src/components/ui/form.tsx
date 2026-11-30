@@ -199,8 +199,11 @@ export function ResourceForm({
   footer,
   hidden,
   maxTotalFileBytes,
+  errorExtra,
 }: {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
+  /** Conteúdo extra mostrado junto do erro (ex.: link para o registro que já existe). */
+  errorExtra?: (state: ActionState) => React.ReactNode;
   fields: FieldDef[];
   values?: Values;
   submitLabel?: string;
@@ -242,8 +245,9 @@ export function ResourceForm({
     >
       {hidden && Object.entries(hidden).map(([k, v]) => <input key={k} type="hidden" name={k} value={v == null ? "" : String(v)} />)}
       {state.error && state.fieldErrors && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
-          <AlertCircle className="h-4 w-4" /> {state.error}
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300">
+          <p className="flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" /> {state.error}</p>
+          {errorExtra?.(state)}
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-6">

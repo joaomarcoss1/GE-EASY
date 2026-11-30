@@ -1,5 +1,7 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { FolderPlus } from "lucide-react";
 import { ResourceForm, type FieldDef } from "@/components/ui/form";
 import { cadastrarClienteComercial } from "@/lib/actions/comercial";
 import { TIPOS_ACAO, UFS, type Option } from "@/lib/constants";
@@ -43,6 +45,13 @@ export function CadastroClienteForm({ assessores }: { assessores: Option[] }) {
       maxTotalFileBytes={3 * 1024 * 1024}
       submitLabel="Cadastrar cliente"
       onSuccess={(s) => s.id && router.push(`/clientes/${s.id}`)}
+      errorExtra={(s) =>
+        s.id ? (
+          <Link href={`/clientes/${s.id}?novo_processo=1`} className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 font-semibold text-brand-700 shadow-sm hover:bg-brand-50 dark:bg-surface dark:text-brand-200">
+            <FolderPlus className="h-4 w-4" /> Abrir mais um processo para este cliente
+          </Link>
+        ) : null
+      }
     />
   );
 }

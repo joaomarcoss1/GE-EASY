@@ -125,7 +125,15 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
     .select("id")
     .single();
   if (error) {
-    if (error.code === "23505") return { error: "Este CPF já está cadastrado. Procure o cliente na lista ou peça a transferência à gestão.", fieldErrors: { documento: "CPF já cadastrado" } };
+    if (error.code === "23505") {
+      // cliente já existe: se a pessoa enxerga a ficha, oferece abrir mais um processo para ele
+      const { data: dup } = await supabase.rpc("verificar_documento_cliente", { p_documento: documento });
+      const d = (dup ?? {}) as { acessivel?: boolean; cliente_id?: string; na_lixeira?: boolean };
+      if (d.acessivel && d.cliente_id && !d.na_lixeira) {
+        return { error: "Este CPF já está cadastrado. Para um novo benefício deste cliente, abra mais um processo na ficha dele.", fieldErrors: { documento: "CPF já cadastrado" }, id: d.cliente_id };
+      }
+      return { error: "Este CPF já está cadastrado em outra carteira. Peça à gestão para abrir o novo processo ou transferir o cliente.", fieldErrors: { documento: "CPF já cadastrado" } };
+    }
     return dbError(error);
   }
   const clienteId = row.id as string;
@@ -181,6 +189,78 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
       ? `Cliente cadastrado, mas ${falhas.length} arquivo(s) não foram enviados: ${falhas.join(", ")}. Envie de novo na ficha do cliente.`
       : `Cliente cadastrado${anexos ? ` com ${anexos} anexo(s)` : ""}.`,
   };
+}
+
+const novoProcessoSchema = z.object({
+  cliente_id: zs.uuid(),
+  tipo: zs.enumOf(TIPOS, "Selecione o tipo de ação"),
+  recebido_em: zs.date(),
+  assessor_id: zs.uuid(),
+  cidade: zs.text(100),
+  uf: z.union([z.enum(UF_LIST), z.literal("")]).optional().transform((v) => v || null),
+  contrato_assinado: zs.bool(),
+  observacoes: zs.text(1000),
+  mesmo_tipo: zs.bool(),
+});
+
+/**
+ * Abre mais um processo (benefício) para um cliente já cadastrado: outro tipo de ação ou outro do mesmo tipo.
+ * Se já houver processo ativo do mesmo tipo, pede a confirmação explícita (fica registrada no processo).
+ */
+export async function abrirProcessoCliente(_: ActionState, formData: FormData): Promise<ActionState> {
+  const g = await guard("clientes.write");
+  if ("denied" in g) return g.denied;
+  const parsed = novoProcessoSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrors(parsed.error);
+  const v = parsed.data;
+  if (!v.cliente_id) return { error: "Cliente inválido." };
+  const supabase = await createClient();
+  const { data: cliente } = await supabase.from("clientes").select("id, cidade, uf, assessor_id").eq("id", v.cliente_id).is("excluido_em", null).maybeSingle();
+  if (!cliente) return { error: "Cliente não encontrado ou sem acesso." };
+
+  const { data: mesmos } = await supabase.from("cliente_casos").select("id, status").eq("cliente_id", v.cliente_id).eq("tipo", v.tipo).not("status", "in", "(arquivo_morto,indeferido)");
+  if ((mesmos ?? []).length && !v.mesmo_tipo) {
+    return {
+      error: `Este cliente já tem ${(mesmos ?? []).length} processo(s) ativo(s) de ${v.tipo}. Se for outro processo do mesmo tipo, marque a confirmação e salve de novo.`,
+      fieldErrors: { mesmo_tipo: "Confirme que é outro processo do mesmo tipo" },
+    };
+  }
+
+  const assessorId = v.assessor_id ?? (cliente.assessor_id as string | null);
+  let corretor: string | null = null;
+  if (assessorId) {
+    const { data: a } = await supabase.from("assessores").select("nome").eq("id", assessorId).maybeSingle();
+    if (!a && v.assessor_id) return { error: "Assessor não encontrado.", fieldErrors: { assessor_id: "Assessor inválido" } };
+    corretor = a ? (a.nome as string).toUpperCase().slice(0, 120) : null;
+  }
+  const recebido = v.recebido_em ?? new Date().toISOString().slice(0, 10);
+  const { data: row, error } = await supabase
+    .from("cliente_casos")
+    .insert({
+      cliente_id: v.cliente_id,
+      origem: "novo_processo",
+      tipo: v.tipo,
+      cidade: v.cidade ?? cliente.cidade,
+      uf: v.uf ?? cliente.uf,
+      corretor,
+      contrato_assinado: v.contrato_assinado,
+      recebido_em: recebido,
+      ano: Number(recebido.slice(0, 4)),
+      status: "em_analise",
+      observacoes: v.observacoes,
+      mesmo_tipo_confirmado: (mesmos ?? []).length > 0,
+    })
+    .select("id")
+    .single();
+  if (error) return dbError(error);
+  await supabase.from("interacoes").insert({
+    cliente_id: v.cliente_id, tipo: "sistema", autor_id: g.session.userId,
+    descricao: `Novo processo aberto: ${v.tipo}${(mesmos ?? []).length ? " (outro do mesmo tipo)" : ""}, em análise.`,
+  });
+  revalidatePath(`/clientes/${v.cliente_id}`);
+  revalidatePath("/administrativo/processos");
+  revalidatePath("/administrativo");
+  return { ok: true, id: row.id as string, message: `Processo de ${v.tipo} aberto. Ele entra na fila da análise.` };
 }
 
 /** Mostra a senha gov do cliente sob demanda (cada visualização fica registrada na auditoria). */

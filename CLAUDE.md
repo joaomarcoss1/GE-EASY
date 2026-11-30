@@ -70,6 +70,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Metas são privadas: só o master e quem tem `metas.ver_equipe` (Vanuza) veem as de todos e a produção da equipe
   (`metas_processos`/`metas` RLS, `metas_processos_painel`, `produtividade_equipe`); os demais veem só as próprias
   (funcionário ou o seu cadastro de assessor, `minhas_metas_assessor()`). Editar metas exige também `metas.ver_equipe`.
+- Vários processos por cliente: `abrirProcessoCliente` (ficha do cliente › "Novo processo", `?novo_processo=1` abre o formulário);
+  outro do mesmo tipo exige confirmação e grava `cliente_casos.mesmo_tipo_confirmado` (fora da inconsistência "duplicado").
+  O cadastro do comercial com CPF já existente oferece abrir mais um processo para o cliente.
 - Inconsistências: `inconsistencias_processos()`/`inconsistencias_rotas()` (invoker), tela `/administrativo/inconsistencias`.
 - Planilhas: `src/lib/planilha` (exceljs, logo embutida, cabeçalho, data/autor). Exportações devolvem .xlsx (`?formato=csv` legado).
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,

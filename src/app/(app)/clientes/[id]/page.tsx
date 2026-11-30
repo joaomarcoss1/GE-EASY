@@ -30,15 +30,16 @@ import { RevelarSenhaGov } from "@/components/clientes/revelar-senha-gov";
 import { StatusCasoSelect } from "@/components/clientes/status-caso-select";
 import { ExigenciaPrazo } from "@/components/processos/exigencia-prazo";
 import { CASO_FIELDS } from "@/components/processos/caso-fields";
-import { editarCaso } from "@/lib/actions/comercial";
+import { abrirProcessoCliente, editarCaso } from "@/lib/actions/comercial";
+import { novoProcessoFields } from "@/components/processos/novo-processo-fields";
 import { DossieButton } from "@/components/dossie/dossie-button";
 
 export const metadata: Metadata = { title: "Cliente" };
 
-export default async function ClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function ClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; novo_processo?: string }> }) {
   const { profile } = await requirePermission("clientes.view");
   const { id } = await params;
-  const { tab = "geral" } = await searchParams;
+  const { tab = "geral", novo_processo } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
 
@@ -233,10 +234,35 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
         </div>
       )}
 
-      {tab === "geral" && casos.length > 0 && (
+      {tab === "geral" && (casos.length > 0 || canWrite) && (
         <Card className="mt-6">
-          <CardHeader icon={<FolderOpen className="h-4 w-4" />} title={`Processos do cliente (${casos.length})`} description="Benefícios em andamento e histórico, com a situação de cada um" action={<Link href="/administrativo/processos" className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Ver todos os processos</Link>} />
-          <div className="overflow-x-auto">
+          <CardHeader
+            icon={<FolderOpen className="h-4 w-4" />}
+            title={`Processos do cliente (${casos.length})`}
+            description="Benefícios em andamento e histórico. O mesmo cliente pode ter mais de um processo, de tipos diferentes ou do mesmo tipo."
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                {canWrite && (
+                  <FormDrawerButton
+                    action={abrirProcessoCliente}
+                    fields={novoProcessoFields(assessorOptions)}
+                    values={{ tipo: cliente.tipo_acao ?? "", recebido_em: new Date().toISOString().slice(0, 10), assessor_id: cliente.assessor_id ?? "", cidade: cliente.cidade ?? "", uf: cliente.uf ?? "" }}
+                    hidden={{ cliente_id: id }}
+                    title="Novo processo para este cliente"
+                    description={`${cliente.nome}. O processo começa em análise e entra na fila do setor.`}
+                    label="Novo processo"
+                    variant="accent"
+                    size="sm"
+                    width="max-w-lg"
+                    defaultOpen={novo_processo === "1"}
+                  />
+                )}
+                <Link href="/administrativo/processos" className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Ver todos os processos</Link>
+              </div>
+            }
+          />
+          {casos.length === 0 && <p className="px-5 py-6 text-sm text-muted">Nenhum processo de benefício ainda. Use “Novo processo” para abrir o primeiro.</p>}
+          {casos.length > 0 && <div className="overflow-x-auto">
             <table className="table-base">
               <thead><tr><th>Tipo</th><th>Assessor</th><th>Recebido</th><th>Habilitado</th><th>Perícia / avaliação</th><th>Situação</th></tr></thead>
               <tbody>
@@ -263,7 +289,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                 ))}
               </tbody>
             </table>
-          </div>
+          </div>}
         </Card>
       )}
 
