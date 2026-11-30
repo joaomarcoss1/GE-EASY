@@ -8,6 +8,7 @@ import { cadastrarClienteComercial } from "@/lib/actions/comercial";
 import { registerDocumento } from "@/lib/actions/documentos";
 import { createClient } from "@/lib/supabase/client";
 import { sanitizeFileName } from "@/components/documentos/mime";
+import { categoriaPeloNome } from "@/lib/documentos/categoria-pelo-nome";
 import type { ActionState } from "@/lib/actions/types";
 import { TIPOS_ACAO, UFS, type Option } from "@/lib/constants";
 import { TERMO_LGPD_VERSAO } from "@/app/(app)/clientes/fields";
@@ -89,7 +90,12 @@ export function CadastroClienteForm({ assessores, empresaId }: { assessores: Opt
         const path = `empresas/${empresaId}/clientes/${r.id}/${crypto.randomUUID()}-${sanitizeFileName(f.name)}`;
         const { error } = await supabase.storage.from("documentos").upload(path, f, { contentType: mimeDe(f)!, upsert: false, cacheControl: "3600" });
         if (error) { falhas.push(f.name); continue; }
-        const reg = await registerDocumento({ cliente_id: r.id, processo_id: null, storage_path: path, nome: f.name.slice(0, 255), categoria });
+        // o nome do arquivo diz o que ele é (ex.: "procuração e contrato"); no campo do contrato, vale só contrato/procuração
+        const sugerida = categoriaPeloNome(f.name);
+        const cat = categoria === "contrato_assinado"
+          ? (sugerida && ["contrato_assinado", "contrato_procuracao", "procuracao"].includes(sugerida) ? sugerida : "contrato_assinado")
+          : (sugerida ?? categoria);
+        const reg = await registerDocumento({ cliente_id: r.id, processo_id: null, storage_path: path, nome: f.name.slice(0, 255), categoria: cat });
         if (!reg.ok) falhas.push(f.name);
       }
     }

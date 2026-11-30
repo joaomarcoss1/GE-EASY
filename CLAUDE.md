@@ -83,6 +83,10 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Checklist do cadastro › "Marcar enviado": RPC `marcar_documento_enviado` (arquivo já anexado ou registro sem arquivo) grava
   `documentos.marcado_enviado/_em/_por`; `situacao_documental` mostra "enviado", conta como entregue (completa o cadastro) e
   a fila da Central de documentação ignora esses registros.
+- Contrato/procuração anexados valem no processo: gatilho em `documentos` → `sincronizar_assinaturas_cliente()` liga
+  `cliente_casos.contrato_assinado`/`procuracao_assinada` (categorias `contrato_assinado`/`contrato`/`procuracao`/`contrato_procuracao`;
+  contrato com "procura" no nome conta como procuração; só liga, nunca desliga). Envio de arquivos sugere a categoria pelo nome
+  (`src/lib/documentos/categoria-pelo-nome.ts`; uploader em "Automático").
 - Inconsistências: `inconsistencias_processos()`/`inconsistencias_rotas()` (invoker), tela `/administrativo/inconsistencias`.
 - Planilhas: `src/lib/planilha` (exceljs, logo embutida, cabeçalho, data/autor). Exportações devolvem .xlsx (`?formato=csv` legado).
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,

@@ -61,7 +61,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
     supabase.from("tarefas").select("*").eq("cliente_id", id).order("vencimento", { ascending: true }).limit(50),
     supabase.from("documentos").select("id", { count: "exact", head: true }).eq("cliente_id", id),
   ]);
-  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
+  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes, contrato_assinado, procuracao_assinada").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
   const casos = casosData ?? [];
   const [{ data: encData }, pessoas] = await Promise.all([
     casos.length ? supabase.from("caso_encaminhamentos").select("id, caso_id, de_setor, para_setor, de_status, para_status, destinatario_id, observacao, por, em").eq("cliente_id", id).order("em", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
@@ -158,7 +158,8 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
         </div>
         <div className="grid grid-cols-2 border-t border-line sm:grid-cols-4">
           {[
-            ...(canProcessos ? [{ label: "Processos ativos", value: procs.filter((pr) => pr.status === "ativo" || pr.status === "suspenso").length, icon: Scale }] : []),
+            // processos de benefício (INSS) em andamento; os jurídicos ficam na aba Processos
+            { label: "Processos em andamento", value: casos.filter((c) => !["arquivo_morto", "indeferido", "deferido"].includes(c.status)).length, icon: Scale },
             { label: "Documentos", value: docCount ?? 0, icon: FolderOpen },
             ...(totalCredito || totalPremio ? [{ label: "Consórcio / seguros", value: brl(totalCredito + totalPremio), icon: Landmark }] : [{ label: "Oportunidades abertas", value: ops.filter((o) => !["ganho", "perdido"].includes(o.etapa)).length, icon: KanbanSquare }]),
             { label: "Cliente desde", value: date(cliente.created_at), icon: CalendarDays },
@@ -176,7 +177,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
         active={tab}
         tabs={[
           { key: "geral", label: "Visão geral" },
-          ...(canProcessos ? [{ key: "processos", label: "Processos", count: procs.length }] : []),
+          ...(canProcessos ? [{ key: "processos", label: "Processos jurídicos", count: procs.length }] : []),
           { key: "negocios", label: "Negócios", count: ops.length + cts.length + aps.length },
           { key: "agenda", label: "Agenda e tarefas", count: evs.length + tfs.length },
           { key: "documentos", label: "Documentos", count: docCount ?? 0 },
@@ -293,6 +294,11 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                         {c.pendencia && <Badge tone="amber">{optionLabel(CASO_PENDENCIAS, c.pendencia)}</Badge>}
                         {c.exigencia_cumprida && <Badge tone="green">exigência cumprida</Badge>}
                       </div>
+                      {/* assinaturas: marcadas pelo cadastro, pela planilha ou pelo contrato/procuração anexado na aba Documentos */}
+                      <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+                        <span className={c.contrato_assinado ? "text-emerald-700 dark:text-emerald-400" : c.contrato_assinado === false ? "text-red-600" : "text-muted"}>{c.contrato_assinado ? "✓ Contrato assinado" : c.contrato_assinado === false ? "✗ Falta o contrato" : "Contrato: não informado"}</span>
+                        <span className={c.procuracao_assinada ? "text-emerald-700 dark:text-emerald-400" : c.procuracao_assinada === false ? "text-red-600" : "text-muted"}>{c.procuracao_assinada ? "✓ Procuração assinada" : c.procuracao_assinada === false ? "✗ Falta a procuração" : "Procuração: não informada"}</span>
+                      </p>
                       {(c.protocolo_inss || c.situacao_atual) && <p className="mt-1 max-w-sm text-xs text-muted">{c.protocolo_inss ? `Protocolo ${c.protocolo_inss}` : ""}{c.protocolo_inss && c.situacao_atual ? " · " : ""}{c.situacao_atual ?? ""}</p>}
                       {c.observacoes && <p className="mt-1 max-w-sm text-xs text-muted">{c.observacoes}</p>}
                       <HistoricoEncaminhamentos itens={encPorCaso.get(c.id) ?? []} nomes={Object.fromEntries([...profiles.entries()].map(([k, p]) => [k, p.full_name ?? ""]))} />

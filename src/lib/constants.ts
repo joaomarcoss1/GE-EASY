@@ -217,6 +217,7 @@ export const DOC_CATEGORIAS: Option[] = [
   { value: "vistoria", label: "Vistoria" },
   { value: "documentos_pessoais", label: "Documentos pessoais" },
   { value: "contrato_assinado", label: "Contrato assinado" },
+  { value: "contrato_procuracao", label: "Contrato e procuração assinados" },
   { value: "cnis", label: "Extrato do CNIS" },
   { value: "certidao_nascimento", label: "Certidão de nascimento" },
   { value: "autodeclaracao_rural", label: "Autodeclaração rural" },

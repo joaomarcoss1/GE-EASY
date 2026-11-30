@@ -9,6 +9,8 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { DOC_ACCEPT, MAX_DOC_BYTES, formatBytes, resolveMime, sanitizeFileName } from "./mime";
+import { categoriaPeloNome } from "@/lib/documentos/categoria-pelo-nome";
+import { optionLabel } from "@/components/ui/badge";
 
 type Status = "pendente" | "enviando" | "registrando" | "concluido" | "erro";
 interface Item {
@@ -31,7 +33,9 @@ const STATUS_LABEL: Record<Status, string> = {
 /** Área de envio (arrastar e soltar) — o arquivo vai direto do navegador ao Storage (RLS) e depois é registrado. */
 export function DocumentUploader({ empresaId, clienteId, processoId }: { empresaId: string; clienteId?: string | null; processoId?: string | null }) {
   const [items, setItems] = useState<Item[]>([]);
-  const [categoria, setCategoria] = useState(processoId ? "peticao" : "outros");
+  // "auto": cada arquivo recebe a categoria pelo nome (ex.: "contrato e procuração"); sem pista, "Outros"
+  const [categoria, setCategoria] = useState(processoId ? "peticao" : "auto");
+  const categoriaDe = (f: File) => (categoria === "auto" ? (categoriaPeloNome(f.name) ?? "outros") : categoria);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -76,7 +80,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId }: { empresa
         continue;
       }
       update(item.key, { status: "registrando" });
-      const r = await registerDocumento({ cliente_id: processoId ? null : clienteId, processo_id: processoId ?? null, storage_path: path, nome: item.file.name.slice(0, 255), categoria });
+      const r = await registerDocumento({ cliente_id: processoId ? null : clienteId, processo_id: processoId ?? null, storage_path: path, nome: item.file.name.slice(0, 255), categoria: categoriaDe(item.file) });
       if (r.ok) {
         ok++;
         update(item.key, { status: "concluido" });
@@ -152,7 +156,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId }: { empresa
                 <span className="min-w-0 flex-1">
                   <span className="block break-all font-medium leading-snug">{i.file.name}</span>
                   <span className={cn("block text-xs", i.status === "erro" ? "text-red-600" : "text-muted")}>
-                    {formatBytes(i.file.size)} · {i.error ?? STATUS_LABEL[i.status]}
+                    {formatBytes(i.file.size)} · {i.error ?? STATUS_LABEL[i.status]}{!i.error && <> · <b className="font-semibold text-fg">{optionLabel(DOC_CATEGORIAS, categoriaDe(i.file))}</b></>}
                   </span>
                 </span>
                 {(i.status === "pendente" || i.status === "erro") && !busy && (
@@ -173,7 +177,8 @@ export function DocumentUploader({ empresaId, clienteId, processoId }: { empresa
               Categoria
             </label>
             <select id="doc-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="input h-9 w-full sm:w-60" disabled={busy}>
-              {DOC_CATEGORIAS.map((c) => (
+              {!processoId && <option value="auto">Automático (pelo nome do arquivo)</option>}
+              {DOC_CATEGORIAS.filter((c) => c.value !== "dossie").map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}
                 </option>
