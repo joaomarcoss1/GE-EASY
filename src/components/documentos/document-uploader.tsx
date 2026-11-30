@@ -176,7 +176,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId }: { empresa
             <label htmlFor="doc-categoria" className="text-xs font-medium text-muted">
               Categoria
             </label>
-            <select id="doc-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="input h-9 w-full sm:w-60" disabled={busy}>
+            <select id="doc-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="input h-9 w-full sm:w-80" disabled={busy}>
               {!processoId && <option value="auto">Automático (pelo nome do arquivo)</option>}
               {DOC_CATEGORIAS.filter((c) => c.value !== "dossie").map((c) => (
                 <option key={c.value} value={c.value}>
