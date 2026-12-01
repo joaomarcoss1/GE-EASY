@@ -76,11 +76,13 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Vários processos por cliente: `abrirProcessoCliente` (ficha do cliente › "Novo processo", `?novo_processo=1` abre o formulário);
   outro do mesmo tipo exige confirmação e grava `cliente_casos.mesmo_tipo_confirmado` (fora da inconsistência "duplicado").
   O cadastro do comercial com CPF já existente oferece abrir mais um processo para o cliente.
-- Encaminhar processo entre setores: `cliente_casos.setor` (analise/pendencias/exigencias/comercial/arquivo; `setor_do_status()`;
+- Encaminhar processo entre setores: `cliente_casos.setor` (analise/pendencias/exigencias/comercial/ajuizamento/arquivo; `setor_do_status()`;
   `SETORES_PROCESSO` em constants), `encaminhado_para/por/em`, `encaminhamento_obs`. Botão `EncaminharButton` (ficha do cliente,
   lista de processos, Encaminhados para mim) → `encaminharCaso` → RPC `encaminhar_caso` (definer: confere que a pessoa vê e pode
   editar o processo e deixa enviar para qualquer setor). Gatilhos gravam `caso_encaminhamentos` e avisam quem recebe; quem recebe
   passa a ver o cliente (`can_access_cliente`). Troca de status comum ajusta o setor sozinha.
+  Setor `ajuizamento` (status `ajuizar` "Para ajuizar" e `judicializado`): departamento "Ajuizamento" (Alyson e Vanuza),
+  `eh_ajuizador()`; recebem o aviso, veem o cliente (`can_access_cliente`) e a fila "Ajuizamento" em `/administrativo/encaminhados`.
 - Checklist do cadastro › "Marcar enviado": RPC `marcar_documento_enviado` (arquivo já anexado ou registro sem arquivo) grava
   `documentos.marcado_enviado/_em/_por`; `situacao_documental` mostra "enviado", conta como entregue (completa o cadastro) e
   a fila da Central de documentação ignora esses registros. O quadro também lista "Documentos do processo" (procuração assinada e

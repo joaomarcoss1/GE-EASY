@@ -17,6 +17,7 @@ const COR: Record<string, string> = {
   pendencias: "border-amber-500 bg-amber-50 dark:bg-amber-950/40",
   exigencias: "border-red-500 bg-red-50 dark:bg-red-950/40",
   comercial: "border-accent-500 bg-accent-50 dark:bg-accent-950/40",
+  ajuizamento: "border-violet-500 bg-violet-50 dark:bg-violet-950/40",
   arquivo: "border-slate-400 bg-slate-50 dark:bg-slate-900/40",
 };
 const rotulo = (s: string) => CASO_STATUS.find((x) => x.value === s)?.label ?? s;

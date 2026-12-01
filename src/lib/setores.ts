@@ -1,11 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import type { PessoasPorSetor } from "@/components/processos/encaminhar-button";
 
-const DEPTO: Record<string, "analise" | "pendencias" | "exigencias"> = { "Análise": "analise", "Pendências": "pendencias", "Exigências": "exigencias" };
+const DEPTO: Record<string, "analise" | "pendencias" | "exigencias" | "ajuizamento"> = { "Análise": "analise", "Pendências": "pendencias", "Exigências": "exigencias", "Ajuizamento": "ajuizamento" };
 
 /**
  * Pessoas de cada setor para escolher no encaminhamento: membros ativos dos departamentos Análise, Pendências e
- * Exigências; no Comercial, quem habilita e os assessores com acesso ao sistema.
+ * Exigências e Ajuizamento; no Comercial, quem habilita e os assessores com acesso ao sistema.
  */
 export async function pessoasPorSetor(empresaId: string | null | undefined): Promise<PessoasPorSetor> {
   const supabase = await createClient();
@@ -16,7 +16,7 @@ export async function pessoasPorSetor(empresaId: string | null | undefined): Pro
     supabase.from("membros").select("id, full_name, active"),
   ]);
   const nome = new Map((membros ?? []).filter((m) => m.active !== false).map((m) => [m.id as string, m.full_name as string]));
-  const out: PessoasPorSetor = { analise: [], pendencias: [], exigencias: [], comercial: [] };
+  const out: PessoasPorSetor = { analise: [], pendencias: [], exigencias: [], comercial: [], ajuizamento: [] };
   const add = (setor: keyof PessoasPorSetor, id: string | null) => {
     if (!id || !nome.has(id)) return;
     const lista = out[setor]!;
