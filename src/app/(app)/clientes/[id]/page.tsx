@@ -63,6 +63,9 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
   ]);
   const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes, contrato_assinado, procuracao_assinada").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
   const casos = casosData ?? [];
+  // "Cliente desde": o cadastro ou a entrada mais antiga de um processo no escritório (datas retroativas)
+  const clienteDesde = [new Date(cliente.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), ...casos.map((c) => c.recebido_em as string | null)]
+    .filter((d): d is string => !!d).sort()[0];
   const [{ data: encData }, pessoas] = await Promise.all([
     casos.length ? supabase.from("caso_encaminhamentos").select("id, caso_id, de_setor, para_setor, de_status, para_status, destinatario_id, observacao, por, em").eq("cliente_id", id).order("em", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
     can(profile, "clientes.write") ? pessoasPorSetor(empresa?.id) : Promise.resolve({}),
@@ -162,7 +165,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
             { label: "Processos em andamento", value: casos.filter((c) => !["arquivo_morto", "indeferido", "deferido"].includes(c.status)).length, icon: Scale },
             { label: "Documentos", value: docCount ?? 0, icon: FolderOpen },
             ...(totalCredito || totalPremio ? [{ label: "Consórcio / seguros", value: brl(totalCredito + totalPremio), icon: Landmark }] : [{ label: "Oportunidades abertas", value: ops.filter((o) => !["ganho", "perdido"].includes(o.etapa)).length, icon: KanbanSquare }]),
-            { label: "Cliente desde", value: date(cliente.created_at), icon: CalendarDays },
+            { label: "Cliente desde", value: date(clienteDesde), icon: CalendarDays },
           ].map((k) => (
             <div key={k.label} className="flex items-center gap-3 border-line px-6 py-4 [&:not(:last-child)]:border-r">
               <k.icon className="h-5 w-5 text-accent-500" />
@@ -275,7 +278,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
           {casos.length === 0 && <p className="px-5 py-6 text-sm text-muted">Nenhum processo de benefício ainda. Use “Novo processo” para abrir o primeiro.</p>}
           {casos.length > 0 && <div className="overflow-x-auto">
             <table className="table-base">
-              <thead><tr><th>Tipo</th><th>Assessor</th><th>Recebido</th><th>Habilitado</th><th>Perícia / avaliação</th><th>Situação</th></tr></thead>
+              <thead><tr><th>Tipo</th><th>Assessor</th><th>Entrada</th><th>Habilitado</th><th>Perícia / avaliação</th><th>Situação</th></tr></thead>
               <tbody>
                 {casos.map((c) => (
                   <tr key={c.id}>
@@ -288,7 +291,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                       <div className="flex flex-wrap gap-1">
                         {canWrite && <EncaminharButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
                         {canWrite ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
-                        {canWrite && <FormDrawerButton action={editarCaso} fields={CASO_FIELDS} values={{ protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
+                        {canWrite && <FormDrawerButton action={editarCaso} fields={CASO_FIELDS} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                         <DossieButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} compacto />
                         {c.status === "exigencia" && <ExigenciaPrazo casoId={c.id} prazo={c.exigencia_prazo} prorrogada={c.exigencia_prorrogada} podeProrrogar={canWrite} />}
                         {c.pendencia && <Badge tone="amber">{optionLabel(CASO_PENDENCIAS, c.pendencia)}</Badge>}

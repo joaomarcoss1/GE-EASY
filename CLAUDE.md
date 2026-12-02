@@ -78,6 +78,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Metas são privadas: só o master e quem tem `metas.ver_equipe` (Vanuza) veem as de todos e a produção da equipe
   (`metas_processos`/`metas` RLS, `metas_processos_painel`, `produtividade_equipe`); os demais veem só as próprias
   (funcionário ou o seu cadastro de assessor, `minhas_metas_assessor()`). Editar metas exige também `metas.ver_equipe`.
+- Data de entrada retroativa: `cliente_casos.recebido_em` = data em que o processo chegou ao escritório (pode ser anterior ao
+  lançamento; nunca futura). Informada no cadastro do comercial, em "Novo processo" e em "Editar processo" (`editarCaso`, não muda
+  o `ano` da planilha). Metas/painéis de "processos novos" contam por ela. "Cliente desde" = a mais antiga entre o cadastro e as entradas.
 - Vários processos por cliente: `abrirProcessoCliente` (ficha do cliente › "Novo processo", `?novo_processo=1` abre o formulário);
   outro do mesmo tipo exige confirmação e grava `cliente_casos.mesmo_tipo_confirmado` (fora da inconsistência "duplicado").
   O cadastro do comercial com CPF já existente oferece abrir mais um processo para o cliente.

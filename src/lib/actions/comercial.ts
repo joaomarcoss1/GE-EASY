@@ -8,11 +8,18 @@ import { createAdminClient, hasServiceRole } from "@/lib/supabase/admin";
 import { detectarTipoArquivo } from "@/lib/seguranca/arquivos";
 import { sanitizeFileName } from "@/components/documentos/mime";
 import { isValidCPF } from "@/lib/validators";
-import { onlyDigits } from "@/lib/format";
+import { onlyDigits, todayISO } from "@/lib/format";
 import { can } from "@/lib/rbac";
 import { CASO_STATUS, SETORES_PROCESSO, TIPOS_ACAO, UFS } from "@/lib/constants";
 import { dbError, formToObject, guard, isUuid, limitar, registrarAcesso, zodErrors, zs } from "./utils";
 import type { ActionState } from "./types";
+
+/**
+ * Data de entrada do processo no escritório (cliente_casos.recebido_em). Pode ser retroativa: processos lançados
+ * agora que já estavam no escritório há meses guardam a data real. Não pode ser futura nem anterior a 2000.
+ */
+const dataEntrada = () =>
+  zs.date().refine((v) => !v || (v >= "2000-01-01" && v <= todayISO()), "Use uma data entre 2000 e hoje (não pode ser futura)");
 
 const BUCKET = "documentos";
 const MAX_BYTES = 3 * 1024 * 1024;
@@ -65,6 +72,7 @@ const clienteComercialSchema = z
     uf: zs.enumOf(UF_LIST, "Selecione a UF"),
     ponto_referencia: zs.text(200),
     assessor_id: zs.uuid(),
+    recebido_em: dataEntrada(),
     lgpd_consentimento: zs.bool(),
     // o formulário envia os anexos direto ao Storage depois do cadastro (até 20 MB cada); aqui só a marcação
     vai_documentos: zs.bool(),
@@ -156,8 +164,8 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
   }
   const clienteId = row.id as string;
 
-  // Processo do cliente (tipo de ação), começa em análise
-  const hoje = new Date().toISOString().slice(0, 10);
+  // Processo do cliente (tipo de ação), começa em análise; a data de entrada pode ser retroativa
+  const hoje = v.recebido_em ?? todayISO();
   const { error: casoErr } = await supabase.from("cliente_casos").insert({
     cliente_id: clienteId,
     origem: "cadastro_comercial",
@@ -212,7 +220,7 @@ export async function cadastrarClienteComercial(_: ActionState, formData: FormDa
 const novoProcessoSchema = z.object({
   cliente_id: zs.uuid(),
   tipo: zs.enumOf(TIPOS, "Selecione o tipo de ação"),
-  recebido_em: zs.date(),
+  recebido_em: dataEntrada(),
   assessor_id: zs.uuid(),
   cidade: zs.text(100),
   uf: z.union([z.enum(UF_LIST), z.literal("")]).optional().transform((v) => v || null),
@@ -251,7 +259,7 @@ export async function abrirProcessoCliente(_: ActionState, formData: FormData): 
     if (!a && v.assessor_id) return { error: "Assessor não encontrado.", fieldErrors: { assessor_id: "Assessor inválido" } };
     corretor = a ? (a.nome as string).toUpperCase().slice(0, 120) : null;
   }
-  const recebido = v.recebido_em ?? new Date().toISOString().slice(0, 10);
+  const recebido = v.recebido_em ?? todayISO();
   const { data: row, error } = await supabase
     .from("cliente_casos")
     .insert({
@@ -384,18 +392,21 @@ export async function encaminharCaso(_: ActionState, formData: FormData): Promis
 
 const casoSchema = z.object({
   id: zs.requiredUuid("o processo"),
+  recebido_em: dataEntrada(),
   protocolo_inss: zs.text(40),
   situacao_atual: zs.text(300),
   observacoes: zs.text(4000),
 });
 
-/** Edita protocolo do INSS, estado atual e observações do processo. */
+/** Edita a data de entrada no escritório (pode ser retroativa), protocolo do INSS, estado atual e observações do processo. */
 export async function editarCaso(_: ActionState, formData: FormData): Promise<ActionState> {
   const g = await guard("clientes.write");
   if ("denied" in g) return g.denied;
   const parsed = casoSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrors(parsed.error);
-  const { id, ...dados } = parsed.data;
+  const { id, recebido_em, ...resto } = parsed.data;
+  // a data de entrada só muda quando informada (pode ser retroativa); o "ano" continua o da planilha de origem
+  const dados = recebido_em ? { ...resto, recebido_em } : resto;
   const supabase = await createClient();
   const { data: atual } = await supabase.from("cliente_casos").select("status").eq("id", id).maybeSingle();
   if (!atual) return { error: "Processo não encontrado ou sem permissão." };

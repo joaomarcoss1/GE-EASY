@@ -5,7 +5,7 @@ import { TIPOS_ACAO, UFS, type Option } from "@/lib/constants";
 export function novoProcessoFields(assessores: Option[]): FieldDef[] {
   return [
     { name: "tipo", label: "Tipo de ação", type: "select", options: TIPOS_ACAO, required: true, span: 3 },
-    { name: "recebido_em", label: "Recebido em", type: "date", span: 3 },
+    { name: "recebido_em", label: "Entrada no escritório", type: "date", span: 3, help: "Pode ser retroativa (data real em que chegou)." },
     { name: "assessor_id", label: "Assessor", type: "select", options: assessores, emptyOption: "Sem assessor", span: 6 },
     { name: "cidade", label: "Cidade", span: 4 },
     { name: "uf", label: "UF", type: "select", options: UFS, span: 2 },
