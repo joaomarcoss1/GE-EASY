@@ -25,6 +25,6 @@ export function categoriaPeloNome(nomeArquivo: string): string | null {
   if (tem(/comprovante.*renda|holerite|contracheque|extrato.*(bancario|pagamento)/)) return "comprovante_renda";
   if (tem(/\brg\b|\bcnh\b|identidade|habilitacao/)) return "rg_cnh";
   if (tem(/\bcpf\b|\bcnpj\b/)) return "cpf_cnpj";
-  if (tem(/rural|sindicato|terra|roca|itr\b/)) return "prova_rural";
+  if (tem(/rura(l|is)\b|sindicato|terra|roca|itr\b/)) return "prova_rural";
   return null;
 }

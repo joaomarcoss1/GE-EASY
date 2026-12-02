@@ -92,6 +92,11 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `documentos.marcado_enviado/_em/_por`; `situacao_documental` mostra "enviado", conta como entregue (completa o cadastro) e
   a fila da Central de documentação ignora esses registros. O quadro também lista "Documentos do processo" (procuração assinada e
   provas rurais) com o mesmo botão; procuração/contrato marcados sem arquivo também ligam as assinaturas do processo.
+- Envio da pasta do cliente: `DocumentUploader` aceita pasta (arrastar ou "Enviar a pasta inteira", até 300 arquivos, 3 envios
+  simultâneos); `/documentos/importar-pastas` sobe a pasta com as pastas de vários clientes e reconhece cada cliente
+  (`localizarClientesDasPastas`: CPF no nome da pasta, nome igual ou provável único; busca manual `buscarClienteParaPasta`).
+  Regras puras em `src/lib/documentos/pasta.ts` (ignora arquivos de sistema, nome = caminho sem a pasta do cliente, categoria pelo
+  arquivo e depois pela subpasta, nunca pelo nome do cliente); arquivo já enviado (mesmo nome e tamanho) é pulado.
 - Contrato/procuração anexados valem no processo: gatilho em `documentos` → `sincronizar_assinaturas_cliente()` liga
   `cliente_casos.contrato_assinado`/`procuracao_assinada` (categorias `contrato_assinado`/`contrato`/`procuracao`/`contrato_procuracao`;
   contrato com "procura" no nome conta como procuração; só liga, nunca desliga). Envio de arquivos sugere a categoria pelo nome

@@ -23,7 +23,11 @@ export async function DocumentosPanel({ clienteId, processoId, podeEnviar = true
   const supabase = await createClient();
   let query = supabase.from("documentos").select("*").order("created_at", { ascending: false }).limit(300);
   query = processoId ? query.eq("processo_id", processoId) : query.eq("cliente_id", clienteId!);
-  const [{ data }, profiles, drive] = await Promise.all([query, getProfileMap(), getDriveEscritorioStatus()]);
+  const [{ data }, profiles, drive, { data: cliente }] = await Promise.all([
+    query, getProfileMap(), getDriveEscritorioStatus(),
+    // nome e CPF do cliente: o envio da pasta avisa quando a pasta parece ser de outra pessoa
+    !processoId && clienteId ? supabase.from("clientes").select("nome, documento").eq("id", clienteId).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
   const docs = (data ?? []) as Documento[];
   const alvo = processoId ? "processo" : "cliente";
 
@@ -50,7 +54,7 @@ export async function DocumentosPanel({ clienteId, processoId, podeEnviar = true
             }
           />
           <CardBody>
-            <DocumentUploader empresaId={session.empresa!.id} clienteId={processoId ? null : clienteId} processoId={processoId} />
+            <DocumentUploader empresaId={session.empresa!.id} clienteId={processoId ? null : clienteId} processoId={processoId} clienteNome={(cliente as { nome?: string } | null)?.nome ?? null} clienteDocumento={(cliente as { documento?: string | null } | null)?.documento ?? null} />
           </CardBody>
         </Card>
       )}

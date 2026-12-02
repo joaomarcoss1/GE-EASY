@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { FolderOpen, HardDrive, Files, UploadCloud } from "lucide-react";
+import { FolderOpen, FolderUp, HardDrive, Files, UploadCloud } from "lucide-react";
+import { LinkButton } from "@/components/ui/button";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { clienteOptions, getProfileMap, pageRange, searchTerm } from "@/lib/data";
@@ -48,7 +49,7 @@ export default async function DocumentosPage({ searchParams }: { searchParams: P
 
   return (
     <>
-      <PageHeader eyebrow="Gestão" title="Documentos" description="Todos os documentos de clientes que você pode acessar, com download seguro e envio ao Google Drive." />
+      <PageHeader eyebrow="Gestão" title="Documentos" description="Todos os documentos de clientes que você pode acessar, com download seguro e envio ao Google Drive." actions={can(session.profile, "clientes.write") ? <LinkButton href="/documentos/importar-pastas" variant="accent" size="sm"><FolderUp className="h-4 w-4" /> Importar pastas de clientes</LinkButton> : undefined} />
 
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard label="Documentos" value={totalDocs ?? 0} icon={<Files className="h-5 w-5" />} hint="Visíveis para você" />
