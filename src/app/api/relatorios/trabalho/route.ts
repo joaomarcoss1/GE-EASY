@@ -16,9 +16,9 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Relatório de trabalho do funcionário (diário ou mensal) em Excel ou PDF, no formato da planilha da equipe.
- * ?tipo=dia&data=AAAA-MM-DD | ?tipo=mes&mes=AAAA-MM · &usuario=<id>|todos · &formato=xlsx|pdf · &senha=1
+ * ?tipo=dia&data=AAAA-MM-DD | ?tipo=mes&mes=AAAA-MM · &usuario=<id>|todos · &formato=xlsx|pdf
  * Cada um gera o próprio; o de outra pessoa ou de todos exige metas.ver_equipe (conferido também no banco).
- * A senha INSS só sai para quem pode vê-la na ficha do cliente (clientes.write) e o acesso fica registrado.
+ * A senha INSS sai sempre para quem pode vê-la na ficha do cliente (clientes.write) e o acesso fica registrado.
  */
 export async function GET(req: NextRequest) {
   const session = await getSession();
@@ -33,7 +33,8 @@ export async function GET(req: NextRequest) {
   const pedido = sp.get("usuario");
   const usuario = equipe ? (pedido === "todos" ? null : pedido && UUID_RE.test(pedido) ? pedido : session.userId) : session.userId;
   const formato = sp.get("formato") === "pdf" ? "pdf" : "xlsx";
-  const comSenha = sp.get("senha") === "1" && can(session.profile, "clientes.write");
+  // controle interno: a senha sai sempre para quem pode vê-la na ficha do cliente (o acesso fica registrado)
+  const comSenha = can(session.profile, "clientes.write");
 
   const supabase = await createClient();
   const { data: permitido } = await supabase.rpc("rate_limit", { p_acao: "exportar", p_max: 30, p_janela_seg: 3600 });

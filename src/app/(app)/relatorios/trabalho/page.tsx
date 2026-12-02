@@ -67,12 +67,6 @@ export default async function RelatorioTrabalhoPage({ searchParams }: { searchPa
               </select>
             </label>
           )}
-          {podeSenha && (
-            <label className="flex h-10 items-center gap-2 text-sm">
-              <input type="checkbox" name="senha" value="1" defaultChecked={sp.senha === "1"} className="h-4 w-4 rounded border-line" />
-              Incluir senha INSS no arquivo
-            </label>
-          )}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className="h-10 rounded-xl bg-brand-700 px-5 text-sm font-semibold text-white hover:bg-brand-800">Ver na tela</button>
             <button type="submit" formAction="/api/relatorios/trabalho" name="formato" value="xlsx" className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-surface-2">
@@ -87,8 +81,9 @@ export default async function RelatorioTrabalhoPage({ searchParams }: { searchPa
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Entra tudo o que foi registrado no sistema: mudança de status, encaminhamentos, fichas de pendência/exigência, documentos anexados
-            ou marcados como enviados, exigências resolvidas no resumo do dia, dossiês e anotações no cliente. A senha INSS só aparece no arquivo
-            baixado, quando marcada, e o acesso fica registrado.
+            ou marcados como enviados, exigências resolvidas no resumo do dia, dossiês e anotações no cliente.{podeSenha
+              ? " A senha INSS sai sempre no Excel e no PDF (uso interno); cada download fica registrado."
+              : " A senha INSS só sai no arquivo para quem pode vê-la na ficha do cliente."}
           </span>
         </p>
       </Card>
