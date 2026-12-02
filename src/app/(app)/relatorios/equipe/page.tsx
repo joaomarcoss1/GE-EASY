@@ -42,7 +42,7 @@ export default async function RelatorioEquipePage({ searchParams }: { searchPara
         eyebrow="Relatórios"
         title="Relatório da equipe"
         description={`O que cada pessoa registrou no sistema de ${date(de)} a ${date(ate)}. Os assessores estão no relatório por assessor.`}
-        actions={<LinkButton href="/relatorios/assessores" variant="secondary" size="sm">Relatório por assessor</LinkButton>}
+        actions={<div className="flex flex-wrap gap-2"><LinkButton href="/relatorios/trabalho?tipo=mes&usuario=todos" variant="accent" size="sm">Relatório de trabalho (Excel/PDF)</LinkButton><LinkButton href="/relatorios/assessores" variant="secondary" size="sm">Relatório por assessor</LinkButton></div>}
       />
       <Card className="mb-6">
         <form className="flex flex-col flex-wrap gap-3 p-4 sm:flex-row sm:items-end" method="get">

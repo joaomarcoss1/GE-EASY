@@ -68,6 +68,11 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   Botão `DossieButton` na ficha do cliente, lista de processos, fila de habilitação e ficha de pendências/exigências.
 - Relatório da equipe interna: `produtividade_equipe(de, ate)` (definer; exige `clientes.ver_todos`; conta pelo histórico de status,
   fichas, dossiês e resumos), tela `/relatorios/equipe` e cartão "Equipe no mês" no painel da diretoria (`src/lib/equipe.ts`).
+- Relatório de trabalho (formato da planilha entregue à administração: item, cliente, CPF, senha INSS, semana, causa,
+  pendências, corretor, resolução, autodeclaração): `relatorio_trabalho(usuario, de, ate)` (definer; o próprio, ou outra
+  pessoa/todos com `metas.ver_equipe`; junta histórico de status, encaminhamentos, fichas, documentos anexados/marcados,
+  exigências do resumo do dia, dossiês e anotações), `src/lib/relatorio-trabalho` (Excel e PDF), tela `/relatorios/trabalho`
+  (diário/mensal) e download `/api/relatorios/trabalho`. Senha INSS só no arquivo, opcional, com `clientes.write` e acesso registrado.
 - Painel administrativo (`/administrativo`): `painel_processos_adm()` (invoker; status, filas dos setores, benefícios, exigências,
   atenção) em `components/administrativo/painel-processos.tsx` + metas/ritmo/movimentações da equipe em `painel-equipe.tsx`.
 - Metas são privadas: só o master e quem tem `metas.ver_equipe` (Vanuza) veem as de todos e a produção da equipe

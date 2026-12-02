@@ -151,7 +151,7 @@ export async function gerarPlanilha(o: OpcoesPlanilha): Promise<Buffer> {
         cell.value = v ?? "";
         const f = c.formato ? FMT[c.formato] : undefined;
         if (f && v !== null && v !== undefined && v !== "") cell.numFmt = f;
-        cell.alignment = { vertical: "top", wrapText: typeof v === "string" && v.length > 40, horizontal: typeof v === "number" ? "right" : "left" };
+        cell.alignment = { vertical: "top", wrapText: typeof v === "string" && (v.length > 40 || v.includes("\n")), horizontal: typeof v === "number" ? "right" : "left" };
         cell.border = { bottom: { style: "thin", color: { argb: BORDA } } };
         if (li % 2) cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ZEBRA } };
       });
