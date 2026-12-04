@@ -21,6 +21,7 @@ interface Resumo {
   processos_habilitados: number;
   ligacoes_detalhe: { id: string; nome: string; resultado: string; cliente_id?: string | null }[];
   exigencias_detalhe?: { id: string; nome: string; documento: string; obs?: string | null; cliente_id?: string | null }[];
+  pendencias_detalhe?: { id: string; nome: string; documento: string; obs?: string | null; cliente_id?: string | null }[];
   avaliacao: string | null;
   atividades: string | null;
   dificuldades: string | null;
@@ -92,17 +93,20 @@ export async function ResumosEnviados({ dia, gestao, podeExportar }: { dia: stri
                   ))}
                 </p>
               )}
-              {(r.exigencias_detalhe ?? []).length > 0 && (
-                <p className="mt-2 text-sm">
-                  <span className="text-muted">Exigências resolvidas: </span>
-                  {(r.exigencias_detalhe ?? []).map((x, i) => (
-                    <span key={x.id}>
-                      {i > 0 && ", "}
-                      {x.cliente_id ? <Link href={`/clientes/${x.cliente_id}`} className="font-medium hover:text-brand-600">{x.nome}</Link> : <span className="font-medium">{x.nome}</span>}
-                      <span className="text-xs text-muted"> ({x.documento.toLowerCase()})</span>
-                    </span>
-                  ))}
-                </p>
+              {([["Pendências resolvidas", r.pendencias_detalhe], ["Exigências resolvidas", r.exigencias_detalhe]] as const).map(([titulo, itens]) =>
+                (itens ?? []).length > 0 && (
+                  <div key={titulo} className="mt-2 text-sm">
+                    <span className="text-muted">{titulo}: </span>
+                    <ul className="mt-1 space-y-0.5 pl-3">
+                      {(itens ?? []).map((x) => (
+                        <li key={x.id}>
+                          {x.cliente_id ? <Link href={`/clientes/${x.cliente_id}`} className="font-medium hover:text-brand-600">{x.nome}</Link> : <span className="font-medium">{x.nome}</span>}
+                          <span className="text-xs text-muted"> — {x.documento}{x.obs ? ` · ${x.obs}` : ""}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ),
               )}
               {(r.atividades || r.dificuldades || r.plano_amanha) && (
                 <dl className="mt-2 grid gap-2 text-sm lg:grid-cols-3">

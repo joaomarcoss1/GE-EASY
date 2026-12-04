@@ -30,12 +30,14 @@ const EXIGENCIAS: { k: Contador; label: string; ajuda: string }[] = [
 ];
 
 /** Resumo do dia em até 2 minutos: números do sistema já sugeridos, ligações em um toque e três observações curtas. */
-export function ResumoDiaForm({ inicial, clientes, clientesExigencia, sugestao, mostrarExigencias, data, enviadoEm }: {
+export function ResumoDiaForm({ inicial, clientes, clientesExigencia, clientesPendencia, sugestao, mostrarExigencias, mostrarPendencias, data, enviadoEm }: {
   inicial: ResumoDiaInput;
   clientes: ClienteRapido[];
   clientesExigencia?: ClienteRapido[];
   sugestao: { processos: number; ligacoes: number; visitas: number; documentos: number; exigencias: number; habilitados: number };
   mostrarExigencias?: boolean;
+  mostrarPendencias?: boolean;
+  clientesPendencia?: ClienteRapido[];
   data: string;
   enviadoEm: string | null;
 }) {
@@ -106,8 +108,17 @@ export function ResumoDiaForm({ inicial, clientes, clientesExigencia, sugestao, 
         </div>
       </section>
 
+      {(mostrarPendencias || (v.pendencias_detalhe ?? []).length > 0) && (
+        <ItensResolvidos
+          tipo="pendencia"
+          lista={v.pendencias_detalhe ?? []}
+          clientes={clientesPendencia ?? clientes}
+          onChange={(lista) => setV((s) => ({ ...s, pendencias_detalhe: lista, pendencias_resolvidas: Math.max(s.pendencias_resolvidas ?? 0, lista.length) }))}
+        />
+      )}
       {mostrarExigencias && (
-        <ExigenciasResolvidas
+        <ItensResolvidos
+          tipo="exigencia"
           lista={v.exigencias_detalhe ?? []}
           clientes={clientesExigencia ?? clientes}
           onChange={(lista) => setV((s) => ({ ...s, exigencias_detalhe: lista, exigencias_cumpridas: Math.max(s.exigencias_cumpridas ?? 0, lista.length) }))}
@@ -183,12 +194,28 @@ export function ResumoDiaForm({ inicial, clientes, clientesExigencia, sugestao, 
   );
 }
 
-type ExigenciaResolvida = NonNullable<ResumoDiaInput["exigencias_detalhe"]>[number];
+type ItemResolvido = NonNullable<ResumoDiaInput["exigencias_detalhe"]>[number];
 
-/** Exigências resolvidas no dia: o cliente e o documento que resolveu (entram no histórico do cliente). */
-function ExigenciasResolvidas({ lista, clientes, onChange }: { lista: ExigenciaResolvida[]; clientes: ClienteRapido[]; onChange: (l: ExigenciaResolvida[]) => void }) {
+const TEXTOS = {
+  exigencia: {
+    titulo: "Exigências resolvidas", sub: "o documento que resolveu cada uma", rotulo: "Documento que resolveu a exigência",
+    obs: "Exigência feita / observação (opcional): ex.: INSS pediu certidão; enviada pelo Meu INSS", total: "Exigências cumpridas", lista: "clientes-exigencia",
+  },
+  pendencia: {
+    titulo: "Pendências resolvidas", sub: "o que resolveu cada uma", rotulo: "O que resolveu a pendência",
+    obs: "Pendência resolvida / observação (opcional): ex.: cliente assinou o contrato na recepção", total: "Pendências resolvidas", lista: "clientes-pendencia",
+  },
+} as const;
+
+/**
+ * Exigências ou pendências resolvidas no dia: o cliente, o que resolveu e a descrição (entram no histórico do cliente
+ * e no relatório de trabalho; o total conta no contador correspondente).
+ */
+function ItensResolvidos({ tipo, lista, clientes, onChange }: { tipo: "exigencia" | "pendencia"; lista: ItemResolvido[]; clientes: ClienteRapido[]; onChange: (l: ItemResolvido[]) => void }) {
+  const t = TEXTOS[tipo];
+  const opcoes = tipo === "exigencia" ? DOCS_EXIGENCIA : RESOLVE_PENDENCIA;
   const [nome, setNome] = useState("");
-  const [documento, setDocumento] = useState(DOCS_EXIGENCIA[0].value);
+  const [documento, setDocumento] = useState<string>(opcoes[0].value);
   const [obs, setObs] = useState("");
   const toast = useToast();
   const porNome = useMemo(() => new Map(clientes.map((c) => [c.nome.toLowerCase(), c])), [clientes]);
@@ -196,25 +223,26 @@ function ExigenciasResolvidas({ lista, clientes, onChange }: { lista: ExigenciaR
     const n = nome.trim();
     if (n.length < 2) return toast("Digite o nome do cliente.", "error");
     const c = porNome.get(n.toLowerCase());
-    const doc = DOCS_EXIGENCIA.find((d) => d.value === documento)?.label ?? documento;
+    const doc = opcoes.find((d) => d.value === documento)?.label ?? documento;
     onChange([...lista, { id: crypto.randomUUID(), cliente_id: c?.id ?? null, nome: c?.nome ?? n, documento: doc, obs: obs.trim() || null }]);
     setNome("");
     setObs("");
   };
   return (
     <section>
-      <h2 className="mb-2 text-sm font-semibold">Exigências resolvidas <span className="font-normal text-muted">({lista.length} na lista · o documento que resolveu cada uma)</span></h2>
+      <h2 className="mb-2 text-sm font-semibold">{t.titulo} <span className="font-normal text-muted">({lista.length} na lista · {t.sub})</span></h2>
       <div className="space-y-2 rounded-xl border border-line p-3">
         <div className="grid gap-2 sm:grid-cols-[1.4fr_1fr_auto]">
-          <input list="clientes-exigencia" className="input" placeholder="Cliente (digite e escolha)" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={160}
+          <input list={t.lista} className="input" placeholder="Cliente (digite e escolha)" value={nome} onChange={(e) => setNome(e.target.value)} maxLength={160}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }} />
-          <datalist id="clientes-exigencia">{clientes.map((c) => <option key={c.id} value={c.nome} />)}</datalist>
-          <select className="input" value={documento} onChange={(e) => setDocumento(e.target.value)} aria-label="Documento que resolveu a exigência">
-            {DOCS_EXIGENCIA.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
+          <datalist id={t.lista}>{clientes.map((c) => <option key={c.id} value={c.nome} />)}</datalist>
+          <select className="input" value={documento} onChange={(e) => setDocumento(e.target.value)} aria-label={t.rotulo}>
+            {opcoes.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
           </select>
           <button type="button" onClick={adicionar} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-accent-500 px-4 py-2 text-sm font-semibold text-white hover:bg-accent-600"><Plus className="h-4 w-4" /> Adicionar</button>
         </div>
-        <input className="input" placeholder="Observação (opcional): ex.: certidão enviada pelo Meu INSS" value={obs} onChange={(e) => setObs(e.target.value)} maxLength={200} />
+        <input className="input" placeholder={t.obs} value={obs} onChange={(e) => setObs(e.target.value)} maxLength={200}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); adicionar(); } }} />
         {lista.length > 0 && (
           <ul className="divide-y divide-line rounded-lg border border-line">
             {lista.map((x) => (
@@ -228,11 +256,26 @@ function ExigenciasResolvidas({ lista, clientes, onChange }: { lista: ExigenciaR
             ))}
           </ul>
         )}
-        <p className="text-[11px] text-muted">Cada exigência resolvida de cliente cadastrado entra no histórico dele. O total conta em “Exigências cumpridas”.</p>
+        <p className="text-[11px] text-muted">Cada item de cliente cadastrado entra no histórico dele e no relatório de trabalho. O total conta em “{t.total}”.</p>
       </div>
     </section>
   );
 }
+
+/** O que costuma resolver uma pendência (assinatura, contato ou documento). */
+const RESOLVE_PENDENCIA = [
+  { value: "assinatura_contrato", label: "Assinatura do contrato" },
+  { value: "assinatura_procuracao", label: "Assinatura da procuração" },
+  { value: "contato", label: "Contato com o cliente (retorno)" },
+  { value: "autodeclaracao_rural", label: "Autodeclaração assinada" },
+  { value: "prova_rural", label: "Provas da atividade rural" },
+  { value: "certidao_nascimento", label: "Certidão de nascimento" },
+  { value: "rg_cpf", label: "RG / CPF" },
+  { value: "comprovante_residencia", label: "Comprovante de residência" },
+  { value: "senha_gov", label: "Senha gov.br" },
+  { value: "laudo", label: "Laudos e atestados médicos" },
+  { value: "outro", label: "Outra pendência" },
+];
 
 /** Documentos que costumam resolver exigências do INSS. */
 const DOCS_EXIGENCIA = [

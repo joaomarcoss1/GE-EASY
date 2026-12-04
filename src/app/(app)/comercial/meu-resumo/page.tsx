@@ -25,7 +25,9 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
   const fim = `${addDays(dia, 1)}T00:00:00-03:00`;
   const supabase = await createClient();
   const mostrarExigencias = can(profile, "fichas.exigencias");
-  const [{ data: atual }, { count: processos }, { count: ligacoes }, { count: visitas }, { count: documentos }, { data: cli }, { count: exigencias }, { count: habilitados }, { data: emExigencia }] = await Promise.all([
+  // pendências resolvidas: quem trabalha com fichas de pendência ou de exigência (Vânia, Vitória)
+  const mostrarPendencias = can(profile, "fichas.pendencias") || mostrarExigencias;
+  const [{ data: atual }, { count: processos }, { count: ligacoes }, { count: visitas }, { count: documentos }, { data: cli }, { count: exigencias }, { count: habilitados }, { data: emExigencia }, { data: emPendencia }] = await Promise.all([
     supabase.from("resumos_diarios").select("*").eq("usuario_id", userId).eq("data", dia).maybeSingle(),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("consultor_id", userId).gte("created_at", ini).lt("created_at", fim),
     supabase.from("interacoes").select("id", { count: "exact", head: true }).eq("autor_id", userId).eq("tipo", "ligacao").gte("created_at", ini).lt("created_at", fim),
@@ -45,6 +47,10 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
     mostrarExigencias
       ? supabase.from("cliente_casos").select("cliente_id, clientes!inner(id, nome, telefone, whatsapp)").in("status", ["exigencia", "habilitacao", "em_analise"]).order("updated_at", { ascending: false }).limit(300)
       : Promise.resolve({ data: [] }),
+    // clientes com processo em pendência aparecem primeiro na lista de pendências resolvidas
+    mostrarPendencias
+      ? supabase.from("cliente_casos").select("cliente_id, clientes!inner(id, nome, telefone, whatsapp)").in("status", ["pendencia", "em_analise"]).order("updated_at", { ascending: false }).limit(300)
+      : Promise.resolve({ data: [] }),
   ]);
   const sugestao = { processos: processos ?? 0, ligacoes: ligacoes ?? 0, visitas: visitas ?? 0, documentos: documentos ?? 0, exigencias: exigencias ?? 0, habilitados: habilitados ?? 0 };
   const clientes: ClienteRapido[] = (cli ?? []).map((c) => ({ id: c.id as string, nome: c.nome as string, telefone: (c.whatsapp || c.telefone) as string | null }));
@@ -53,16 +59,21 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
     ...((emExigencia ?? []) as unknown as { clientes: { id: string; nome: string; telefone: string | null; whatsapp: string | null } }[]).map((x) => ({ id: x.clientes.id, nome: x.clientes.nome, telefone: x.clientes.whatsapp || x.clientes.telefone })),
     ...clientes,
   ].filter((c) => !vistos.has(c.id) && !!vistos.add(c.id));
+  const vistosP = new Set<string>();
+  const clientesPendencia: ClienteRapido[] = [
+    ...((emPendencia ?? []) as unknown as { clientes: { id: string; nome: string; telefone: string | null; whatsapp: string | null } }[]).map((x) => ({ id: x.clientes.id, nome: x.clientes.nome, telefone: x.clientes.whatsapp || x.clientes.telefone })),
+    ...clientes,
+  ].filter((c) => !vistosP.has(c.id) && !!vistosP.add(c.id));
   const r = atual as (ResumoDiaInput & { enviado_em: string }) | null;
   const inicial: ResumoDiaInput = r
     ? {
         data: dia, processos_novos: r.processos_novos, processos_trabalhados: r.processos_trabalhados, ligacoes: r.ligacoes, visitas: r.visitas,
-        documentos_coletados: r.documentos_coletados, pendencias_resolvidas: r.pendencias_resolvidas, exigencias_cumpridas: r.exigencias_cumpridas ?? 0, processos_habilitados: r.processos_habilitados ?? 0, exigencias_detalhe: r.exigencias_detalhe ?? [], ligacoes_detalhe: r.ligacoes_detalhe ?? [],
+        documentos_coletados: r.documentos_coletados, pendencias_resolvidas: r.pendencias_resolvidas, exigencias_cumpridas: r.exigencias_cumpridas ?? 0, processos_habilitados: r.processos_habilitados ?? 0, exigencias_detalhe: r.exigencias_detalhe ?? [], pendencias_detalhe: r.pendencias_detalhe ?? [], ligacoes_detalhe: r.ligacoes_detalhe ?? [],
         avaliacao: r.avaliacao ?? null, atividades: r.atividades ?? "", dificuldades: r.dificuldades ?? "", plano_amanha: r.plano_amanha ?? "",
       }
     : {
         data: dia, processos_novos: sugestao.processos, processos_trabalhados: 0, ligacoes: sugestao.ligacoes, visitas: sugestao.visitas,
-        documentos_coletados: sugestao.documentos, pendencias_resolvidas: 0, exigencias_cumpridas: sugestao.exigencias, processos_habilitados: sugestao.habilitados, exigencias_detalhe: [], ligacoes_detalhe: [], avaliacao: null, atividades: "", dificuldades: "", plano_amanha: "",
+        documentos_coletados: sugestao.documentos, pendencias_resolvidas: 0, exigencias_cumpridas: sugestao.exigencias, processos_habilitados: sugestao.habilitados, exigencias_detalhe: [], pendencias_detalhe: [], ligacoes_detalhe: [], avaliacao: null, atividades: "", dificuldades: "", plano_amanha: "",
       };
   const aba = "rounded-lg px-3 py-1.5 text-sm font-semibold";
 
@@ -79,7 +90,7 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
           </div>
         }
       />
-      <ResumoDiaForm key={dia} inicial={inicial} clientes={clientes} sugestao={sugestao} mostrarExigencias={mostrarExigencias} clientesExigencia={clientesExigencia} data={dia} enviadoEm={r?.enviado_em ?? null} />
+      <ResumoDiaForm key={dia} inicial={inicial} clientes={clientes} sugestao={sugestao} mostrarExigencias={mostrarExigencias} clientesExigencia={clientesExigencia} mostrarPendencias={mostrarPendencias} clientesPendencia={clientesPendencia} data={dia} enviadoEm={r?.enviado_em ?? null} />
     </div>
   );
 }

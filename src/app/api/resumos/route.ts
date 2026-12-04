@@ -17,7 +17,9 @@ interface Resumo {
   usuario_id: string; data: string; processos_novos: number; processos_trabalhados: number; ligacoes: number; visitas: number;
   documentos_coletados: number; pendencias_resolvidas: number; exigencias_cumpridas: number; processos_habilitados: number; avaliacao: string | null; atividades: string | null; dificuldades: string | null;
   plano_amanha: string | null; atualizado_em: string; ligacoes_detalhe: { nome: string; resultado: string; cliente_id?: string | null }[];
+  exigencias_detalhe?: Resolvido[]; pendencias_detalhe?: Resolvido[];
 }
+type Resolvido = { nome: string; documento: string; obs?: string | null; cliente_id?: string | null };
 const rot = (o: { value: string; label: string }[], v: string | null) => (v ? (o.find((x) => x.value === v)?.label ?? v) : "");
 
 /** Planilha dos resumos do dia (período): resumo por pessoa, resumos e ligações. */
@@ -47,6 +49,10 @@ export async function GET(req: NextRequest) {
     const soma = (k: keyof Resumo) => l.reduce((a, r) => a + Number(r[k] ?? 0), 0);
     return { nome: nome(u), dias: l.length, novos: soma("processos_novos"), trab: soma("processos_trabalhados"), lig: soma("ligacoes"), vis: soma("visitas"), docs: soma("documentos_coletados"), pend: soma("pendencias_resolvidas"), exig: soma("exigencias_cumpridas"), hab: soma("processos_habilitados") };
   }).sort((a, b) => b.novos - a.novos);
+  const resolvidas = resumos.flatMap((r) => [
+    ...(r.pendencias_detalhe ?? []).map((x) => ({ ...x, tipo: "Pendência", data: r.data, usuario: nome(r.usuario_id) })),
+    ...(r.exigencias_detalhe ?? []).map((x) => ({ ...x, tipo: "Exigência", data: r.data, usuario: nome(r.usuario_id) })),
+  ]);
   const ligacoes = resumos.flatMap((r) => r.ligacoes_detalhe.map((l) => ({ ...l, data: r.data, usuario: nome(r.usuario_id) })));
 
   const buf = await gerarPlanilha({
@@ -91,6 +97,14 @@ export async function GET(req: NextRequest) {
         { titulo: "Plano para amanhã", valor: (r) => r.plano_amanha ?? "", largura: 40 },
         { titulo: "Enviado em", valor: (r) => paraData(r.atualizado_em), formato: "datahora", largura: 16 },
       ], resumos),
+      aba("Resolvidas", [
+        { titulo: "Data", valor: (x) => paraData(x.data), formato: "data", largura: 12 },
+        { titulo: "Quem resolveu", valor: (x) => x.usuario, largura: 24 },
+        { titulo: "Tipo", valor: (x) => x.tipo, largura: 12 },
+        { titulo: "Cliente", valor: (x) => x.nome, largura: 32 },
+        { titulo: "O que resolveu", valor: (x) => x.documento, largura: 30 },
+        { titulo: "Descrição / observação", valor: (x) => x.obs ?? "", largura: 44 },
+      ], resolvidas),
       aba("Ligações", [
         { titulo: "Data", valor: (l) => paraData(l.data), formato: "data", largura: 12 },
         { titulo: "Quem ligou", valor: (l) => l.usuario, largura: 26 },

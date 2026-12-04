@@ -114,7 +114,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   (`salvarResumoDia`; ligações para clientes viram `interacoes` uma única vez), gestão em `/comercial/resumo-diario`,
   planilha `/api/resumos`, lembrete `lembrar_resumo_diario()` às 18h. Quem tem `fichas.exigencias` também informa
   `exigencias_cumpridas` e `processos_habilitados` (sugeridos pelo histórico de status do dia de quem preenche).
-  Lista `exigencias_detalhe` (cliente + documento que resolveu; vira nota no histórico do cliente, uma vez). Meta `ligacoes` = por dia, o maior entre o
+  Listas `exigencias_detalhe` e `pendencias_detalhe` (cliente + o que resolveu + descrição; viram nota no histórico do cliente, uma vez,
+  e entram no relatório de trabalho; pendências aparecem para `fichas.pendencias` ou `fichas.exigencias`). Meta `ligacoes` = por dia, o maior entre o
   declarado no resumo e as ligações do histórico.
 - Login por nome de usuário: `profiles.usuario` (único, só o servidor define) e conta com e-mail técnico
   `<usuario>@usuarios.geeasy.invalid` (`src/lib/usuario-login.ts`). `signIn` aceita e-mail ou usuário; criação em
