@@ -93,8 +93,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `eh_ajuizador()`; recebem o aviso, veem o cliente (`can_access_cliente`) e a fila "Ajuizamento" em `/administrativo/encaminhados`.
 - Checklist do cadastro › "Marcar enviado": RPC `marcar_documento_enviado` (arquivo já anexado ou registro sem arquivo) grava
   `documentos.marcado_enviado/_em/_por`; `situacao_documental` mostra "enviado", conta como entregue (completa o cadastro) e
-  a fila da Central de documentação ignora esses registros. O quadro também lista "Documentos do processo" (procuração assinada e
-  provas rurais) com o mesmo botão; procuração/contrato marcados sem arquivo também ligam as assinaturas do processo.
+  a fila da Central de documentação ignora esses registros. O quadro também lista "Documentos do processo" (procuração assinada,
+  autodeclaração assinada e provas rurais) com o mesmo botão; documentos "em análise" também podem ser marcados (o arquivo
+  em conferência já vem escolhido e sai da fila); procuração/contrato marcados sem arquivo também ligam as assinaturas do processo.
 - Envio da pasta do cliente: `DocumentUploader` aceita pasta (arrastar ou "Enviar a pasta inteira", até 300 arquivos, 3 envios
   simultâneos); `/documentos/importar-pastas` sobe a pasta com as pastas de vários clientes e reconhece cada cliente
   (`localizarClientesDasPastas`: CPF no nome da pasta, nome igual ou provável único; busca manual `buscarClienteParaPasta`).

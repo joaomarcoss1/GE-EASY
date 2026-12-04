@@ -48,11 +48,11 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
     supabase.rpc("situacao_documental", { p_cliente: cliente.id }),
     supabase.from("cliente_carteira_historico").select("id, de_carteira, para_carteira, de_usuario, para_usuario, motivo, observacao, created_at").eq("cliente_id", cliente.id).order("created_at", { ascending: false }).limit(20),
     podeMarcar
-      ? supabase.from("documentos").select("id, nome, categoria").eq("cliente_id", cliente.id).is("excluido_em", null).not("storage_path", "is", null).order("created_at", { ascending: false }).limit(100)
+      ? supabase.from("documentos").select("id, nome, categoria, analise_status, marcado_enviado").eq("cliente_id", cliente.id).is("excluido_em", null).not("storage_path", "is", null).order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] }),
   ]);
-  // procuração e provas rurais: documentos do processo que também podem ser marcados como enviados aqui
-  const { data: docsProc } = await supabase.from("documentos").select("categoria, analise_status, validade, marcado_enviado, marcado_enviado_em, marcado_enviado_por").eq("cliente_id", cliente.id).is("excluido_em", null).in("categoria", ["procuracao", "contrato_procuracao", "prova_rural"]);
+  // procuração, autodeclaração e provas rurais: documentos do processo que também podem ser marcados como enviados aqui
+  const { data: docsProc } = await supabase.from("documentos").select("categoria, analise_status, validade, marcado_enviado, marcado_enviado_em, marcado_enviado_por").eq("cliente_id", cliente.id).is("excluido_em", null).in("categoria", ["procuracao", "contrato_procuracao", "autodeclaracao_rural", "prova_rural"]);
   const hoje = new Date().toISOString().slice(0, 10);
   const situacaoDe = (cats: string[]): Pick<Exigido, "situacao" | "enviado_em" | "enviado_por"> => {
     const ds = (docsProc ?? []).filter((d) => cats.includes(d.categoria as string));
@@ -66,10 +66,14 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
   };
   const docsProcesso: Exigido[] = [
     { categoria: "procuracao", nome: "Procuração assinada", obrigatorio: true, ...situacaoDe(["procuracao", "contrato_procuracao"]) },
+    { categoria: "autodeclaracao_rural", nome: "Autodeclaração assinada", obrigatorio: false, ...situacaoDe(["autodeclaracao_rural"]) },
     { categoria: "prova_rural", nome: "Provas da atividade rural", obrigatorio: false, ...situacaoDe(["prova_rural"]) },
   ];
   // arquivos já anexados: a pessoa indica qual deles é o documento exigido
-  const opcoesArquivos: Option[] = ((arquivos ?? []) as { id: string; nome: string; categoria: string }[]).map((a) => ({ value: a.id, label: `${a.nome} (hoje: ${optionLabel(DOC_CATEGORIAS, a.categoria)})` }));
+  const anexados = (arquivos ?? []) as { id: string; nome: string; categoria: string; analise_status: string | null; marcado_enviado: boolean }[];
+  // documento "em análise": já vem escolhido o arquivo dessa categoria que está esperando a conferência
+  const emConferencia = (categoria: string) => anexados.find((a) => a.categoria === categoria && !a.marcado_enviado && (a.analise_status === "enviado" || a.analise_status === "em_analise"))?.id ?? "";
+  const opcoesArquivos: Option[] = anexados.map((a) => ({ value: a.id, label: `${a.nome} (hoje: ${optionLabel(DOC_CATEGORIAS, a.categoria)})` }));
   const exigidos = ((situacao as { exigidos?: Exigido[] } | null)?.exigidos ?? []) as Exigido[];
   const dias = cliente.prazo_documentacao ? daysUntil(cliente.prazo_documentacao) : null;
   const s = cliente.status_cadastro;
@@ -83,12 +87,15 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
         <span className="flex min-w-[11rem] flex-1 items-center gap-2"><v.icon className="h-4 w-4 shrink-0 text-muted" /><span className="min-w-0">{e.nome}{e.situacao === "enviado" && e.enviado_em && <span className="block text-[11px] text-muted">enviado em {dateTime(e.enviado_em)}{e.enviado_por ? ` · marcado por ${nome(e.enviado_por)}` : ""}</span>}</span>{!e.obrigatorio && <span className="text-xs text-muted">(opcional)</span>}</span>
         <span className="flex shrink-0 items-center gap-1.5">
           <Badge tone={v.tone}>{v.label}</Badge>
-          {podeMarcar && ["faltando", "recusado", "vencido"].includes(e.situacao) && (
+          {podeMarcar && ["faltando", "recusado", "vencido", "em_analise"].includes(e.situacao) && (
             <FormDrawerButton
               action={marcarDocumentoEnviado}
               hidden={{ cliente_id: cliente.id, categoria: e.categoria }}
+              values={{ documento_id: e.situacao === "em_analise" ? emConferencia(e.categoria) : "" }}
               title={`Marcar como enviado: ${e.nome}`}
-              description="Fica registrado que o documento foi enviado (por quem e quando). Ele conta como entregue e não vai para a conferência."
+              description={e.situacao === "em_analise"
+                ? "O arquivo enviado sai da conferência e fica registrado como enviado (por quem e quando). Ele passa a contar como entregue."
+                : "Fica registrado que o documento foi enviado (por quem e quando). Ele conta como entregue e não vai para a conferência."}
               label="Marcar enviado"
               icon="none"
               size="sm"
