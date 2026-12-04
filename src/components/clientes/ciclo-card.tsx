@@ -51,8 +51,8 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
       ? supabase.from("documentos").select("id, nome, categoria, analise_status, marcado_enviado").eq("cliente_id", cliente.id).is("excluido_em", null).not("storage_path", "is", null).order("created_at", { ascending: false }).limit(100)
       : Promise.resolve({ data: [] }),
   ]);
-  // procuração, autodeclaração e provas rurais: documentos do processo que também podem ser marcados como enviados aqui
-  const { data: docsProc } = await supabase.from("documentos").select("categoria, analise_status, validade, marcado_enviado, marcado_enviado_em, marcado_enviado_por").eq("cliente_id", cliente.id).is("excluido_em", null).in("categoria", ["procuracao", "contrato_procuracao", "autodeclaracao_rural", "prova_rural"]);
+  // procuração, autodeclaração, provas rurais e certidão de nascimento: documentos do processo que também podem ser marcados como enviados aqui
+  const { data: docsProc } = await supabase.from("documentos").select("categoria, analise_status, validade, marcado_enviado, marcado_enviado_em, marcado_enviado_por").eq("cliente_id", cliente.id).is("excluido_em", null).in("categoria", ["procuracao", "contrato_procuracao", "autodeclaracao_rural", "prova_rural", "certidao_nascimento"]);
   const hoje = new Date().toISOString().slice(0, 10);
   const situacaoDe = (cats: string[]): Pick<Exigido, "situacao" | "enviado_em" | "enviado_por"> => {
     const ds = (docsProc ?? []).filter((d) => cats.includes(d.categoria as string));
@@ -68,6 +68,7 @@ export async function CicloCard({ cliente, profile, consultores, nomes }: { clie
     { categoria: "procuracao", nome: "Procuração assinada", obrigatorio: true, ...situacaoDe(["procuracao", "contrato_procuracao"]) },
     { categoria: "autodeclaracao_rural", nome: "Autodeclaração assinada", obrigatorio: false, ...situacaoDe(["autodeclaracao_rural"]) },
     { categoria: "prova_rural", nome: "Provas da atividade rural", obrigatorio: false, ...situacaoDe(["prova_rural"]) },
+    { categoria: "certidao_nascimento", nome: "Certidão de nascimento", obrigatorio: false, ...situacaoDe(["certidao_nascimento"]) },
   ];
   // arquivos já anexados: a pessoa indica qual deles é o documento exigido
   const anexados = (arquivos ?? []) as { id: string; nome: string; categoria: string; analise_status: string | null; marcado_enviado: boolean }[];
