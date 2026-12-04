@@ -64,13 +64,15 @@ export function Modal({ open, onClose, title, children, className }: { open: boo
   if (!open || typeof document === "undefined") return null;
   return createPortal(
     // a janela rola quando o conteúdo é maior que a tela (notebook baixo, celular): nada fica cortado
-    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+    // clicar fora da janela fecha (o contêiner cobre o fundo escuro, então o clique é conferido nele mesmo)
+    <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="fixed inset-0 animate-fade-in bg-brand-950/50 backdrop-blur-[2px]" onClick={onClose} />
-      <div className="relative flex min-h-full items-center justify-center p-3 sm:p-4">
+      <div className="relative flex min-h-full items-center justify-center p-3 sm:p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
         <div className={cn("relative w-full max-w-md animate-pop-in rounded-2xl border border-line bg-surface p-4 shadow-pop sm:p-6", className)}>
-          <div className="mb-4 flex items-start justify-between gap-4">
+          {/* o título e o X ficam fixos no topo enquanto o conteúdo rola */}
+          <div className="sticky top-0 z-10 -mx-4 -mt-4 mb-4 flex items-start justify-between gap-4 rounded-t-2xl bg-surface px-4 pb-2 pt-4 sm:-mx-6 sm:-mt-6 sm:px-6 sm:pt-6">
             <h2 className="min-w-0 break-words text-lg font-semibold">{title}</h2>
-            <button onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted hover:bg-surface-2" aria-label="Fechar">
+            <button type="button" onClick={onClose} className="shrink-0 rounded-lg p-1 text-muted hover:bg-surface-2" aria-label="Fechar">
               <X className="h-5 w-5" />
             </button>
           </div>

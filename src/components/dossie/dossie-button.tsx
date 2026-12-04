@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, CircleAlert, CircleDashed, Download, FolderArchive, Loader2 } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CircleAlert, CircleDashed, Download, FolderArchive, Loader2 } from "lucide-react";
 import { Modal } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/cn";
@@ -143,6 +143,11 @@ export function DossieButton({ casoId, cliente, tipo, compacto }: { casoId: stri
               )}
             </>
           )}
+          <div className="flex justify-end border-t border-line pt-3">
+            <button type="button" onClick={() => setAberto(false)} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-4 py-2 text-sm font-semibold hover:bg-surface-2">
+              <ArrowLeft className="h-4 w-4" /> Voltar
+            </button>
+          </div>
         </div>
       </Modal>
     </>
