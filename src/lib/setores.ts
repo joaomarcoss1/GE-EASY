@@ -1,4 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
+import type { Option } from "@/lib/constants";
+
+/** Pessoas ativas da equipe (para corrigir "habilitado por"); consultores externos ficam de fora. */
+export async function pessoasEquipe(): Promise<Option[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("membros").select("id, full_name, active, role").eq("active", true).order("full_name");
+  return ((data ?? []) as { id: string; full_name: string | null; role: string }[]).filter((m) => m.role !== "consultor_externo").map((m) => ({ value: m.id, label: m.full_name ?? "—" }));
+}
 import type { PessoasPorSetor } from "@/components/processos/encaminhar-button";
 
 const DEPTO: Record<string, "analise" | "pendencias" | "exigencias" | "ajuizamento"> = { "Análise": "analise", "Pendências": "pendencias", "Exigências": "exigencias", "Ajuizamento": "ajuizamento" };

@@ -396,6 +396,9 @@ const casoSchema = z.object({
   protocolo_inss: zs.text(40),
   situacao_atual: zs.text(300),
   observacoes: zs.text(4000),
+  // correção de quem habilitou e quando (só a gestão: metas.ver_equipe)
+  habilitado_em: zs.date().refine((v) => !v || (v >= "2000-01-01" && v <= todayISO()), "Data de habilitação inválida"),
+  habilitado_por: zs.uuid(),
 });
 
 /** Edita a data de entrada no escritório (pode ser retroativa), protocolo do INSS, estado atual e observações do processo. */
@@ -404,14 +407,19 @@ export async function editarCaso(_: ActionState, formData: FormData): Promise<Ac
   if ("denied" in g) return g.denied;
   const parsed = casoSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrors(parsed.error);
-  const { id, recebido_em, ...resto } = parsed.data;
+  const { id, recebido_em, habilitado_em, habilitado_por, ...resto } = parsed.data;
   // a data de entrada só muda quando informada (pode ser retroativa); o "ano" continua o da planilha de origem
-  const dados = recebido_em ? { ...resto, recebido_em } : resto;
+  const dados: Record<string, unknown> = recebido_em ? { ...resto, recebido_em } : { ...resto };
+  // quem habilitou e a data: a gestão corrige (conta nos relatórios da pessoa); os demais não mexem nisso
+  if (can(g.session.profile, "metas.ver_equipe")) {
+    if (habilitado_em) dados.habilitado_em = habilitado_em;
+    if (formData.has("habilitado_por")) dados.habilitado_por = habilitado_por ?? null;
+  }
   const supabase = await createClient();
   const { data: atual } = await supabase.from("cliente_casos").select("status").eq("id", id).maybeSingle();
   if (!atual) return { error: "Processo não encontrado ou sem permissão." };
-  if (atual.status === "habilitado" && (!dados.protocolo_inss || !dados.situacao_atual)) {
-    return { error: "Processo habilitado precisa do protocolo do INSS e do estado atual.", fieldErrors: { ...(dados.protocolo_inss ? {} : { protocolo_inss: "Obrigatório" }), ...(dados.situacao_atual ? {} : { situacao_atual: "Obrigatório" }) } };
+  if (atual.status === "habilitado" && (!resto.protocolo_inss || !resto.situacao_atual)) {
+    return { error: "Processo habilitado precisa do protocolo do INSS e do estado atual.", fieldErrors: { ...(resto.protocolo_inss ? {} : { protocolo_inss: "Obrigatório" }), ...(resto.situacao_atual ? {} : { situacao_atual: "Obrigatório" }) } };
   }
   const { data, error } = await supabase.from("cliente_casos").update(dados).eq("id", id).select("cliente_id").maybeSingle();
   if (error) return dbError(error);

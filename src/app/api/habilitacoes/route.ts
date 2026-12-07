@@ -32,6 +32,7 @@ export async function GET(req: NextRequest) {
     { titulo: "Mês", valor: (h: Habilitacao & { mes: string }) => nomeMes(h.mes), largura: 16 },
     { titulo: "Situação", valor: (h: Habilitacao) => (h.feita ? "Habilitada" : "Para habilitar"), largura: 14 },
     { titulo: "Data", valor: (h: Habilitacao) => paraData(h.data), formato: "data" as const, largura: 12 },
+    { titulo: "Habilitado por", valor: (h: Habilitacao) => (h.feita ? (h.habilitado_por ?? "não registrado") : ""), largura: 18 },
     { titulo: "Cliente", valor: (h: Habilitacao) => h.cliente, largura: 34 },
     { titulo: "CPF", valor: (h: Habilitacao) => h.documento ?? "", largura: 15 },
     { titulo: "Tipo", valor: (h: Habilitacao) => h.tipo, largura: 20 },

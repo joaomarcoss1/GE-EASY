@@ -14,6 +14,8 @@ export interface Habilitacao {
   situacao_atual: string | null;
   recebido_em: string | null;
   habilitado_em: string | null;
+  /** quem habilitou (nome) */
+  habilitado_por: string | null;
   /** feita: data da habilitação; a fazer: dia em que entrou na fila de habilitação */
   data: string;
   feita: boolean;
@@ -30,7 +32,7 @@ export const nomeMes = (mes: string) => `${MESES[Number(mes.slice(5, 7)) - 1]}/$
 
 type Linha = {
   id: string; cliente_id: string; tipo: string; status: string; corretor: string | null; protocolo_inss: string | null; situacao_atual: string | null;
-  recebido_em: string | null; habilitado_em: string | null; updated_at: string; clientes: { nome: string; documento: string | null };
+  recebido_em: string | null; habilitado_em: string | null; habilitado_por: string | null; updated_at: string; clientes: { nome: string; documento: string | null };
 };
 
 /**
@@ -41,7 +43,7 @@ export async function carregarHabilitacoes(): Promise<{ meses: MesHabilitacoes[]
   const supabase = await createClient();
   const linhas = await fetchAll<Linha>((from, to) =>
     supabase.from("cliente_casos")
-      .select("id, cliente_id, tipo, status, corretor, protocolo_inss, situacao_atual, recebido_em, habilitado_em, updated_at, clientes!inner(nome, documento)")
+      .select("id, cliente_id, tipo, status, corretor, protocolo_inss, situacao_atual, recebido_em, habilitado_em, habilitado_por, updated_at, clientes!inner(nome, documento)")
       .or("habilitado_em.not.is.null,status.eq.habilitacao")
       .order("id")
       .range(from, to) as unknown as PromiseLike<{ data: Linha[] | null; error: { message: string } | null }>, 20_000);
@@ -58,6 +60,8 @@ export async function carregarHabilitacoes(): Promise<{ meses: MesHabilitacoes[]
     }
   }
 
+  const { data: membros } = await supabase.from("membros").select("id, full_name");
+  const nomes = new Map((membros ?? []).map((m) => [m.id as string, (m.full_name as string) || "—"]));
   const porMes = new Map<string, MesHabilitacoes>();
   const pegar = (mes: string) => {
     if (!porMes.has(mes)) porMes.set(mes, { mes, feitas: [], aFazer: [] });
@@ -67,6 +71,7 @@ export async function carregarHabilitacoes(): Promise<{ meses: MesHabilitacoes[]
     const base = {
       id: l.id, cliente_id: l.cliente_id, cliente: l.clientes.nome, documento: l.clientes.documento, tipo: l.tipo, status: l.status, corretor: l.corretor,
       protocolo_inss: l.protocolo_inss, situacao_atual: l.situacao_atual, recebido_em: l.recebido_em, habilitado_em: l.habilitado_em,
+      habilitado_por: l.habilitado_por ? (nomes.get(l.habilitado_por) ?? "—") : null,
     };
     if (l.status === "habilitacao") {
       const data = entrada.get(l.id) ?? new Date(l.updated_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });

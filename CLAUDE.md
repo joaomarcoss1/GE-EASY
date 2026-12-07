@@ -38,7 +38,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Especificação de metas/painel/rotas: `docs/especificacao-metas-rotas-2026-11.md`. Master entra em `/dashboard`
   (`painel-diretoria.tsx`); demais em `painel-escritorio.tsx`.
 - `cliente_casos.assessor_id` (gatilho: assessor do cliente → `assessores.apelidos` × corretor da planilha) é a base de
-  metas e relatórios. Habilitar exige `protocolo_inss` e `situacao_atual` (ação + gatilho); `habilitado_em` automático.
+  metas e relatórios. Habilitar exige `protocolo_inss` e `situacao_atual` (ação + gatilho); `habilitado_em` e `habilitado_por`
+  (quem habilitou) automáticos; a gestão (`metas.ver_equipe`) corrige ambos em "Editar processo" (`casoFields(pessoas)`). Relatório da
+  equipe, relatório de trabalho e resumo do dia contam a habilitação por `habilitado_por` + `habilitado_em`.
 - Metas: `metas_processos` (recorrentes; alvo empresa/assessor/categoria/usuario) + `metas_processos_painel(ref)`; tela
   `/metas/processos` (`metas.manage` edita). Indicadores por pessoa (`pendencias_resolvidas`, `exigencias_cumpridas`, …) contam
   pelo histórico de status de quem mudou. Setores do Administrativo: Pendências, Exigências, Análise.

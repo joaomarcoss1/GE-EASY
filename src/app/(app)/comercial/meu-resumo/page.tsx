@@ -41,7 +41,7 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
       : Promise.resolve({ count: 0 }),
     // processos que a própria pessoa marcou como habilitados hoje
     mostrarExigencias
-      ? supabase.from("cliente_casos_historico").select("id", { count: "exact", head: true }).eq("usuario_id", userId).eq("para", "habilitado").gte("em", ini).lt("em", fim)
+      ? supabase.from("cliente_casos").select("id", { count: "exact", head: true }).eq("habilitado_por", userId).eq("habilitado_em", dia)
       : Promise.resolve({ count: 0 }),
     // clientes com processo em exigência aparecem primeiro na lista de exigências resolvidas
     mostrarExigencias

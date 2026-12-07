@@ -38,7 +38,7 @@ export default async function HabilitacoesPage({ searchParams }: { searchParams:
         <thead>
           <tr>
             <th>Cliente</th><th>Tipo</th><th>{feitas ? "Habilitado em" : "Na fila desde"}</th><th>Assessor</th>
-            {feitas ? <><th>Protocolo INSS</th><th>Estado atual</th></> : <th>Situação</th>}
+            {feitas ? <><th>Habilitado por</th><th>Protocolo INSS</th><th>Estado atual</th></> : <th>Situação</th>}
             <th />
           </tr>
         </thead>
@@ -51,6 +51,7 @@ export default async function HabilitacoesPage({ searchParams }: { searchParams:
               <td className="text-sm">{c.corretor ?? "—"}</td>
               {feitas ? (
                 <>
+                  <td className="whitespace-nowrap text-sm font-medium">{c.habilitado_por ?? <span className="font-normal text-muted">não registrado</span>}</td>
                   <td className="whitespace-nowrap text-sm">{c.protocolo_inss ?? "—"}</td>
                   <td className="max-w-xs text-sm">{c.situacao_atual ?? "—"}{c.status !== "habilitado" && <div className="mt-1"><StatusBadge options={CASO_STATUS} value={c.status} /></div>}</td>
                 </>

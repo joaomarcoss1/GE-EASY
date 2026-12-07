@@ -1,4 +1,5 @@
 import type { FieldDef } from "@/components/ui/form";
+import type { Option } from "@/lib/constants";
 
 /** Campos editáveis do processo (protocolo e estado atual são obrigatórios quando habilitado). */
 export const CASO_FIELDS: FieldDef[] = [
@@ -7,3 +8,16 @@ export const CASO_FIELDS: FieldDef[] = [
   { name: "situacao_atual", label: "Estado atual do processo", type: "textarea", rows: 2, span: 6, placeholder: "Ex.: aguardando perícia em 12/12; em análise no INSS" },
   { name: "observacoes", label: "Observações", type: "textarea", rows: 4, span: 6 },
 ];
+
+/**
+ * Campos do "Editar processo". Com `pessoas` (só para a gestão), inclui a correção de quem habilitou e quando,
+ * que conta nos relatórios da pessoa.
+ */
+export function casoFields(pessoas?: Option[]): FieldDef[] {
+  if (!pessoas) return CASO_FIELDS;
+  return [
+    ...CASO_FIELDS,
+    { name: "habilitado_em", label: "Habilitado em", type: "date", span: 3, section: "Habilitação (correção pela gestão)" },
+    { name: "habilitado_por", label: "Habilitado por", type: "select", options: pessoas, emptyOption: "Não informado", span: 3, help: "Quem habilitou: conta nos relatórios dessa pessoa." },
+  ];
+}

@@ -20,11 +20,11 @@ import { StatusCasoSelect } from "@/components/clientes/status-caso-select";
 import { ExigenciaPrazo } from "@/components/processos/exigencia-prazo";
 import { FormDrawerButton } from "@/components/ui/form-drawer";
 import { editarCaso } from "@/lib/actions/comercial";
-import { CASO_FIELDS } from "@/components/processos/caso-fields";
+import { casoFields } from "@/components/processos/caso-fields";
 import { abrirFicha } from "@/lib/actions/fichas-pendencia";
 import { DossieButton } from "@/components/dossie/dossie-button";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
-import { pessoasPorSetor } from "@/lib/setores";
+import { pessoasEquipe, pessoasPorSetor } from "@/lib/setores";
 
 export const metadata: Metadata = { title: "Processos dos clientes" };
 
@@ -38,6 +38,7 @@ interface Caso {
   uf: string | null;
   recebido_em: string | null;
   habilitado_em: string | null;
+  habilitado_por: string | null;
   exigencia_cumprida: boolean;
   exigencia_estado: string | null;
   corretor_principal: string | null;
@@ -70,6 +71,9 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
   const sp = await searchParams;
   const f = lerFiltros(sp);
   const pessoas = can(profile, "clientes.write") ? await pessoasPorSetor(empresa?.id) : {};
+  const equipeLista = await pessoasEquipe();
+  const camposCaso = casoFields(can(profile, "metas.ver_equipe") ? equipeLista : undefined);
+  const nomeEquipe = new Map(equipeLista.map((o) => [o.value, o.label]));
   const aba = sp.aba === "relatorios" ? "relatorios" : "lista";
   const { page, size, from, to } = pageRange(sp.page, 50);
   const supabase = await createClient();
@@ -203,7 +207,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
                         <td className="text-sm">{(Array.isArray(c.assessores) ? c.assessores[0]?.nome : c.assessores?.nome) ?? c.corretor ?? "—"}{c.corretor && (Array.isArray(c.assessores) ? c.assessores[0] : c.assessores) ? <div className="text-[11px] text-muted">planilha: {c.corretor}</div> : c.corretor?.includes("/") ? <div className="text-[11px] text-muted">principal: {c.corretor_principal}</div> : null}</td>
                         <td className="whitespace-nowrap text-sm">{c.cidade ? `${c.cidade}${c.uf ? `/${c.uf}` : ""}` : "—"}</td>
                         <td className="whitespace-nowrap text-xs text-muted">{c.recebido_em ? date(c.recebido_em) : "—"}</td>
-                        <td className="whitespace-nowrap text-xs text-muted">{c.habilitado_em ? date(c.habilitado_em) : "—"}</td>
+                        <td className="whitespace-nowrap text-xs text-muted">{c.habilitado_em ? date(c.habilitado_em) : "—"}{c.habilitado_por && nomeEquipe.get(c.habilitado_por) && <div>por {nomeEquipe.get(c.habilitado_por)}</div>}</td>
                         <td>
                           <div className="flex flex-wrap items-center gap-1">
                             {podeEditar ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={podeRestritos} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
@@ -231,7 +235,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
                             </form>
                           )}
                           <DossieButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} compacto />
-                          {podeEditar && <FormDrawerButton action={editarCaso} fields={CASO_FIELDS} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes }} hidden={{ id: c.id }} title="Editar processo" description={`${c.clientes.nome} · ${c.tipo}`} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
+                          {podeEditar && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por }} hidden={{ id: c.id }} title="Editar processo" description={`${c.clientes.nome} · ${c.tipo}`} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                           {wa && (
                             <a href={wa} target="_blank" rel="noopener noreferrer" title="Conversar no WhatsApp" aria-label={`WhatsApp de ${c.clientes.nome}`} className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-700">
                               <MessageCircle className="h-4 w-4" />

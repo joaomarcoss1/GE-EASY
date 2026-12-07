@@ -29,12 +29,12 @@ import { ObservacoesCard } from "@/components/clientes/observacoes-card";
 import { RevelarSenhaGov } from "@/components/clientes/revelar-senha-gov";
 import { StatusCasoSelect } from "@/components/clientes/status-caso-select";
 import { ExigenciaPrazo } from "@/components/processos/exigencia-prazo";
-import { CASO_FIELDS } from "@/components/processos/caso-fields";
+import { casoFields } from "@/components/processos/caso-fields";
 import { abrirProcessoCliente, editarCaso } from "@/lib/actions/comercial";
 import { novoProcessoFields } from "@/components/processos/novo-processo-fields";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
 import { HistoricoEncaminhamentos, type Encaminhamento } from "@/components/processos/historico-encaminhamentos";
-import { pessoasPorSetor } from "@/lib/setores";
+import { pessoasEquipe, pessoasPorSetor } from "@/lib/setores";
 import { DossieButton } from "@/components/dossie/dossie-button";
 
 export const metadata: Metadata = { title: "Cliente" };
@@ -61,7 +61,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
     supabase.from("tarefas").select("*").eq("cliente_id", id).order("vencimento", { ascending: true }).limit(50),
     supabase.from("documentos").select("id", { count: "exact", head: true }).eq("cliente_id", id),
   ]);
-  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes, contrato_assinado, procuracao_assinada").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
+  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, habilitado_por, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes, contrato_assinado, procuracao_assinada").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
   const casos = casosData ?? [];
   // "Cliente desde": o cadastro ou a entrada mais antiga de um processo no escritório (datas retroativas)
   const clienteDesde = [new Date(cliente.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), ...casos.map((c) => c.recebido_em as string | null)]
@@ -88,6 +88,8 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
   const assessorOptions = assessoresLista.filter((a) => a.ativo || a.id === cliente.assessor_id).map((a) => ({ value: a.id as string, label: a.nome as string }));
   const consultor = cliente.consultor_id ? profiles.get(cliente.consultor_id) : null;
   const canWrite = can(profile, "clientes.write");
+  // a gestão pode corrigir quem habilitou e quando (conta nos relatórios da pessoa)
+  const camposCaso = casoFields(can(profile, "metas.ver_equipe") ? await pessoasEquipe() : undefined);
   const canTransfer = can(profile, "clientes.transfer");
   const ops = (oportunidades ?? []) as Oportunidade[];
   const cts = (cotas ?? []) as ConsorcioCota[];
@@ -285,13 +287,13 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                     <td className="font-medium">{c.tipo}<div className="text-xs font-normal text-muted">{c.ano ? `planilha ${c.ano}${c.item ? `, item ${c.item}` : ""}` : "manual"}</div></td>
                     <td className="text-sm">{c.corretor ?? "—"}</td>
                     <td className="whitespace-nowrap text-sm">{c.recebido_em ? date(c.recebido_em) : "—"}</td>
-                    <td className="whitespace-nowrap text-sm">{c.habilitado_em ? date(c.habilitado_em) : "—"}</td>
+                    <td className="whitespace-nowrap text-sm">{c.habilitado_em ? date(c.habilitado_em) : "—"}{c.habilitado_por && <div className="text-xs text-muted">por {profiles.get(c.habilitado_por as string)?.full_name ?? "—"}</div>}</td>
                     <td className="whitespace-nowrap text-sm">{[c.pericia_em, c.avaliacao_em].filter(Boolean).map((x) => date(x as string)).join(" · ") || "—"}</td>
                     <td>
                       <div className="flex flex-wrap gap-1">
                         {canWrite && <EncaminharButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
                         {canWrite ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
-                        {canWrite && <FormDrawerButton action={editarCaso} fields={CASO_FIELDS} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
+                        {canWrite && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                         <DossieButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} compacto />
                         {c.status === "exigencia" && <ExigenciaPrazo casoId={c.id} prazo={c.exigencia_prazo} prorrogada={c.exigencia_prorrogada} podeProrrogar={canWrite} />}
                         {c.pendencia && <Badge tone="amber">{optionLabel(CASO_PENDENCIAS, c.pendencia)}</Badge>}
