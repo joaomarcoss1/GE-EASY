@@ -47,7 +47,7 @@ export function TelaScanner() {
       const mime = resolveMime(f.name, f.type);
       if (!mime) { aviso(`${f.name}: tipo não permitido.`, "erro"); continue; }
       if (f.size > MAX_DOC_BYTES) { aviso(`${f.name}: maior que 25 MB.`, "erro"); continue; }
-      const cat = lista.length > 1 ? (categoriaPeloNome(f.name) ?? categoria) : categoria;
+      const cat = categoriaPeloNome(f.name) ?? categoria; // o nome do arquivo manda (como no envio da web); sem pista, o tipo escolhido
       await registrar("documento", { id: crypto.randomUUID(), cliente_id: clienteId, empresa_id: snap.empresa.id, categoria: cat, nome: f.name.slice(0, 200) }, `Documento: ${f.name}`, [
         { campo: "arquivo", nome: f.name, blob: new Blob([await f.arrayBuffer()], { type: mime }) },
       ]);

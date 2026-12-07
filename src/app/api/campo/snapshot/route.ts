@@ -39,9 +39,9 @@ export async function GET() {
     db.from("rotas").select("id, nome, data, status, objetivo, iniciada_em, km_planejado, veiculo_id, objetivo_tipo, cidades, corretores, participantes, exige_checklist").eq("consultor_id", me)
       .or(`status.eq.em_andamento,and(status.eq.planejada,data.gte.${hoje},data.lte.${ate}),and(status.eq.concluida,data.gte.${ontem})`).order("data").limit(20),
     db.from("clientes").select("id, nome, cidade, prazo_documentacao, status_cadastro").or(daCarteira).is("excluido_em", null).eq("status_cadastro", "pendente_documentacao").order("prazo_documentacao").limit(40),
-    fetchAll<{ id: string; nome: string; documento: string | null; cidade: string | null; status_cadastro: string; telefone: string | null }>((from, to) =>
-      db.from("clientes").select("id, nome, documento, cidade, status_cadastro, telefone").or(daCarteira).is("excluido_em", null).order("updated_at", { ascending: false }).range(from, to) as never, 3000).then((data) => ({ data })),
-    db.from("documento_tipos").select("categoria, nome, obrigatorio, aplica_pf, aplica_pj, escopo, tipos_acao").eq("ativo", true).order("ordem"),
+    fetchAll<{ id: string; nome: string; documento: string | null; cidade: string | null; status_cadastro: string; telefone: string | null; tipo_acao: string | null }>((from, to) =>
+      db.from("clientes").select("id, nome, documento, cidade, status_cadastro, telefone, tipo_acao").or(daCarteira).is("excluido_em", null).order("updated_at", { ascending: false }).range(from, to) as never, 3000).then((data) => ({ data })),
+    db.from("documento_tipos").select("categoria, nome, obrigatorio, aplica_pf, aplica_pj, escopo, tipos_acao, destinos").eq("ativo", true).order("ordem"),
     db.from("configuracoes").select("valor").eq("chave", "lgpd_termo").maybeSingle(),
     db.from("despesas_rota").select("id", { count: "exact", head: true }).eq("consultor_id", me).eq("status", "lancada"),
     parametrosRotas(),
@@ -103,7 +103,9 @@ export async function GET() {
     casos.push(...((cs ?? []) as typeof casos));
     docs.push(...((ds ?? []) as typeof docs));
   }
-  const tiposDoc = (tipos ?? []) as { categoria: string; nome: string; obrigatorio: boolean; aplica_pf: boolean; escopo: string | null; tipos_acao: string[] | null }[];
+  const tiposDoc = ((tipos ?? []) as { categoria: string; nome: string; obrigatorio: boolean; aplica_pf: boolean; escopo: string | null; tipos_acao: string[] | null; destinos: string[] | null }[])
+    // o app é do requerimento no INSS: documentos só da ação judicial (ex.: decisão de indeferimento) ficam de fora
+    .filter((t) => !t.destinos?.length || t.destinos.includes("inss"));
   const faltandoDe = (clienteId: string, tiposAcao: string[]) => {
     const entregues = new Set(docs.filter((d) => d.cliente_id === clienteId && (d.marcado_enviado || d.analise_status !== "recusado")).map((d) => d.categoria));
     return tiposDoc
@@ -148,7 +150,8 @@ export async function GET() {
         const cs = casos.filter((k) => k.cliente_id === c.id).map((k) => ({ id: k.id, tipo: k.tipo, status: k.status, setor: k.setor, recebido_em: k.recebido_em, encaminhamento_obs: k.encaminhamento_obs, encaminhado_em: k.encaminhado_em }));
         return {
           id: c.id, nome: c.nome, documento: c.documento ? `•••${onlyDigits(c.documento).slice(-4)}` : null, cidade: c.cidade, status_cadastro: c.status_cadastro,
-          telefone: c.telefone, casos: cs, faltando: faltandoDe(c.id, cs.map((k) => k.tipo)),
+          // tipo de ação: dos processos visíveis ou, se o RLS os esconde (status restritos), o do cadastro do cliente
+          telefone: c.telefone, casos: cs, faltando: faltandoDe(c.id, [...cs.map((k) => k.tipo), ...(c.tipo_acao ? [c.tipo_acao] : [])]),
         };
       }),
       documento_tipos: tiposDoc.filter((t) => t.aplica_pf !== false).map((t) => ({ categoria: t.categoria, nome: t.nome, obrigatorio: t.obrigatorio, escopo: t.escopo ?? "cadastro", tipos_acao: t.tipos_acao })),
