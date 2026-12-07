@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireSession } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { CampoApp } from "@/components/campo/campo-app";
+import { redirect } from "next/navigation";
+import { podeUsarCampo } from "@/lib/campo/acesso";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +14,8 @@ export const dynamic = "force-dynamic";
  */
 export default async function CampoPage() {
   const session = await requireSession();
+  // só quem executa rotas, cadastra, lança despesas ou bate ponto
+  if (!podeUsarCampo(session.profile)) redirect("/inicio?erro=permissao");
   const supabase = await createClient();
   const { data: app } = await supabase.from("configuracoes").select("valor").eq("chave", "app").maybeSingle();
   return (

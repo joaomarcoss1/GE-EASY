@@ -27,7 +27,7 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
   const mostrarExigencias = can(profile, "fichas.exigencias");
   // pendências resolvidas: quem trabalha com fichas de pendência ou de exigência (Vânia, Vitória)
   const mostrarPendencias = can(profile, "fichas.pendencias") || mostrarExigencias;
-  const [{ data: atual }, { count: processos }, { count: ligacoes }, { count: visitas }, { count: documentos }, { data: cli }, { count: exigencias }, { count: habilitados }, { data: emExigencia }, { data: emPendencia }] = await Promise.all([
+  const [{ data: atual }, { count: processos }, { count: ligacoes }, { count: visitas }, { count: documentos }, { data: cli }, { count: exigencias }, { count: habilitados }, { data: emExigencia }, { data: emPendencia }, { data: chegadas }] = await Promise.all([
     supabase.from("resumos_diarios").select("*").eq("usuario_id", userId).eq("data", dia).maybeSingle(),
     supabase.from("clientes").select("id", { count: "exact", head: true }).eq("consultor_id", userId).gte("created_at", ini).lt("created_at", fim),
     supabase.from("interacoes").select("id", { count: "exact", head: true }).eq("autor_id", userId).eq("tipo", "ligacao").gte("created_at", ini).lt("created_at", fim),
@@ -51,8 +51,10 @@ export default async function MeuResumoPage({ searchParams }: { searchParams: Pr
     mostrarPendencias
       ? supabase.from("cliente_casos").select("cliente_id, clientes!inner(id, nome, telefone, whatsapp)").in("status", ["pendencia", "em_analise"]).order("updated_at", { ascending: false }).limit(300)
       : Promise.resolve({ data: [] }),
+    // visitas feitas pelo app de campo: chegadas nas paradas da rota (uma por parada)
+    supabase.from("checkins").select("parada_id").eq("consultor_id", userId).eq("tipo", "chegada").gte("registrado_em", ini).lt("registrado_em", fim),
   ]);
-  const sugestao = { processos: processos ?? 0, ligacoes: ligacoes ?? 0, visitas: visitas ?? 0, documentos: documentos ?? 0, exigencias: exigencias ?? 0, habilitados: habilitados ?? 0 };
+  const sugestao = { processos: processos ?? 0, ligacoes: ligacoes ?? 0, visitas: (visitas ?? 0) + new Set(((chegadas ?? []) as { parada_id: string | null }[]).map((c) => c.parada_id ?? "")).size, documentos: documentos ?? 0, exigencias: exigencias ?? 0, habilitados: habilitados ?? 0 };
   const clientes: ClienteRapido[] = (cli ?? []).map((c) => ({ id: c.id as string, nome: c.nome as string, telefone: (c.whatsapp || c.telefone) as string | null }));
   const vistos = new Set<string>();
   const clientesExigencia: ClienteRapido[] = [

@@ -1,5 +1,10 @@
 "use client";
 import { apagarTudo, cifrar, decifrar, decifrarBytes, gravar, idDoAparelho, listar, remover, type Cifrado } from "./local";
+import { createClient } from "@/lib/supabase/client";
+
+/** Acima disso o arquivo vai direto do aparelho ao Storage (o servidor só recebe até ~4 MB por requisição). */
+const LIMITE_DIRETO = 2.8 * 1024 * 1024;
+const EXT: Record<string, string> = { "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "image/heic": "heic", "image/heif": "heif", "image/webp": "webp", "image/gif": "gif", "image/bmp": "bmp", "image/tiff": "tiff", "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx", "application/rtf": "rtf", "application/vnd.oasis.opendocument.text": "odt", "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx", "application/vnd.oasis.opendocument.spreadsheet": "ods", "text/plain": "txt", "text/csv": "csv" };
 
 /**
  * Fila de sincronização do app de campo (modo offline): cada registro recebe um UUID no aparelho
@@ -7,7 +12,7 @@ import { apagarTudo, cifrar, decifrar, decifrarBytes, gravar, idDoAparelho, list
  * houver internet. Erro de rede/servidor: tenta de novo depois; recusa definitiva: sai da fila e vai para
  * o histórico com o motivo.
  */
-export type TipoItem = "pre_cadastro" | "documento" | "iniciar_rota" | "checkin" | "finalizar_rota" | "despesa" | "ponto" | "checklist" | "assinatura_rota";
+export type TipoItem = "pre_cadastro" | "documento" | "marcar_enviado" | "iniciar_rota" | "checkin" | "finalizar_rota" | "despesa" | "ponto" | "checklist" | "assinatura_rota";
 
 export interface ItemFila {
   id: string;
@@ -92,8 +97,18 @@ export function sincronizar(): Promise<ResultadoSync> {
       const item = fila[i];
       let res: Response | null = null;
       try {
-        const fd = formulario(dispositivo, { id: item.id, tipo: item.tipo, payload: await decifrar(item.payload) });
-        for (const a of item.arquivos) fd.append(a.campo, new Blob([await decifrarBytes(a.conteudo)], { type: a.mime }), a.nome);
+        const payload = await decifrar<Record<string, unknown>>(item.payload);
+        const arquivos = await Promise.all(item.arquivos.map(async (a) => ({ ...a, blob: new Blob([await decifrarBytes(a.conteudo)], { type: a.mime }) })));
+        // documento grande (ou que não é foto/PDF): sobe direto ao Storage com a sessão do usuário e o servidor só confere
+        const doc = item.tipo === "documento" ? arquivos.find((a) => a.campo === "arquivo") : undefined;
+        if (doc && (doc.blob.size > LIMITE_DIRETO || !["application/pdf", "image/jpeg", "image/png", "image/heic", "image/webp"].includes(doc.mime)) && payload.empresa_id) {
+          const caminho = `empresas/${payload.empresa_id}/clientes/${payload.cliente_id}/${item.id}.${EXT[doc.mime] ?? "bin"}`;
+          const { error } = await createClient().storage.from("documentos").upload(caminho, doc.blob, { contentType: doc.mime, upsert: false });
+          if (error && !/exist|duplicate/i.test(error.message)) throw new Error(error.message);
+          payload.storage_path = caminho;
+        }
+        const fd = formulario(dispositivo, { id: item.id, tipo: item.tipo, payload });
+        for (const a of arquivos) if (!(doc && payload.storage_path && a === doc)) fd.append(a.campo, a.blob, a.nome);
         res = await fetch("/api/campo/sync", { method: "POST", body: fd });
       } catch {
         res = null;

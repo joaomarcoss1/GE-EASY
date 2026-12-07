@@ -7,7 +7,9 @@ import { can, type Permission } from "@/lib/rbac";
 import { detectarTipoArquivo } from "@/lib/seguranca/arquivos";
 import { isValidCPF } from "@/lib/validators";
 import { onlyDigits } from "@/lib/format";
-import { CHECKIN_RESULTADOS, DESPESA_TIPOS } from "@/lib/constants";
+import { CHECKIN_RESULTADOS, DESPESA_TIPOS, TIPOS_ACAO } from "@/lib/constants";
+import { MAX_DOC_BYTES, isAllowedMime } from "@/components/documentos/mime";
+import { todayISO } from "@/lib/format";
 
 /**
  * Sincronização do app de campo (fila offline). Uma requisição por item, idempotente pelo UUID gerado no
@@ -82,6 +84,8 @@ export async function POST(req: NextRequest) {
         if (!exigir("clientes.write")) return rejeitado("Sem permissão para cadastrar clientes.");
         const v = z.object({
           nome: z.string().trim().min(2).max(200), documento: txt(20), telefone: txt(20), cidade: txt(120), uf: txt(2), interesse: txt(500), observacoes: txt(2000),
+          endereco: txt(200), tipo_acao: z.string().refine((t) => TIPOS_ACAO.some((o) => o.value === t)).nullish(), assessor_id: UUID.nullish(),
+          recebido_em: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
           lat: z.number().min(-90).max(90).nullish(), lng: z.number().min(-180).max(180).nullish(),
           consentimento: z.object({ aceito: z.literal(true), em: z.string().datetime({ offset: true }), versao: z.string().max(30) }),
         }).safeParse(p);
@@ -102,14 +106,31 @@ export async function POST(req: NextRequest) {
             });
           }
         }
+        // como o cadastro do Comercial: assessor, tipo de ação e o processo já aberto em análise (data de entrada pode ser retroativa)
+        const hoje = todayISO();
+        const recebido = d.recebido_em && d.recebido_em >= "2000-01-01" && d.recebido_em <= hoje ? d.recebido_em : hoje;
+        let assessor: { id: string; nome: string } | null = null;
+        if (d.assessor_id) {
+          const { data: a } = await db.from("assessores").select("id, nome").eq("id", d.assessor_id).eq("ativo", true).maybeSingle();
+          assessor = (a as { id: string; nome: string } | null) ?? null;
+        }
         const { error } = await db.from("clientes").insert({
           id: item.id, nome: d.nome, documento: doc, telefone: d.telefone, whatsapp: d.telefone, cidade: d.cidade, uf: d.uf?.toUpperCase() ?? null,
+          endereco: d.endereco, tipo_acao: d.tipo_acao ?? null, assessor_id: assessor?.id ?? null,
           observacoes: [d.interesse ? `Interesse: ${d.interesse}` : null, d.observacoes].filter(Boolean).join("\n") || null,
-          origem: "consultor_app", status_cadastro: "pre_cadastro", latitude: d.lat ?? null, longitude: d.lng ?? null,
+          origem: "consultor_app", status_cadastro: d.tipo_acao ? "pendente_documentacao" : "pre_cadastro", latitude: d.lat ?? null, longitude: d.lng ?? null,
           lgpd_consentimento_em: d.consentimento.em, lgpd_termo_versao: d.consentimento.versao,
           lgpd_consentimento_origem: { canal: "app_campo", dispositivo: dispositivo.id, lat: d.lat ?? null, lng: d.lng ?? null },
         });
         if (error) return error.code === "23505" ? resp({ status: "duplicado", mensagem: "Cliente já cadastrado (CPF)." }) : rejeitado(msgDb(error));
+        if (d.tipo_acao) {
+          const { error: e2 } = await db.from("cliente_casos").insert({
+            cliente_id: item.id, origem: "app_campo", tipo: d.tipo_acao, cidade: d.cidade, uf: d.uf?.toUpperCase() ?? null,
+            corretor: assessor ? assessor.nome.toUpperCase().slice(0, 120) : null, recebido_em: recebido, ano: Number(recebido.slice(0, 4)), status: "em_analise",
+          });
+          if (e2) console.error("[campo/sync] processo do pré-cadastro", e2.code, e2.message);
+          return resp({ status: "ok", mensagem: e2 ? "Cliente cadastrado, mas o processo não foi aberto: abra pela ficha." : `Cliente cadastrado e processo de ${d.tipo_acao} aberto em análise.`, dados: { cliente_id: item.id } });
+        }
         return resp({ status: "ok", mensagem: "Pré-cadastro enviado.", dados: { cliente_id: item.id } });
       }
 
@@ -120,18 +141,55 @@ export async function POST(req: NextRequest) {
         if (!v.success) return rejeitado("Dados do documento inválidos.");
         const { data: existe } = await db.from("documentos").select("id").eq("id", item.id).maybeSingle();
         if (existe) return resp({ status: "ok", mensagem: "Já sincronizado." });
-        const arq = await arquivoValido(form!.get("arquivo"), ["application/pdf", "image/jpeg"]);
-        if (!arq) return rejeitado("Arquivo ausente.");
-        if (typeof arq === "string") return rejeitado(arq);
         const { data: cli } = await db.from("clientes").select("id").eq("id", v.data.cliente_id).maybeSingle();
         if (!cli) return rejeitado("Cliente não encontrado (ou fora da sua carteira).");
-        const caminho = `empresas/${empresa}/clientes/${v.data.cliente_id}/${item.id}.${arq.mime === "application/pdf" ? "pdf" : "jpg"}`;
-        await subir(db, caminho, arq);
+        const pasta = `empresas/${empresa}/clientes/${v.data.cliente_id}`;
+        let caminho: string;
+        let mime: string;
+        let tamanho: number;
+        const direto = typeof p.storage_path === "string" ? p.storage_path : null;
+        if (direto) {
+          // arquivo grande: o aparelho enviou direto ao Storage (até 25 MB); aqui só confere e registra
+          const chave = direto.slice(pasta.length + 1);
+          if (!direto.startsWith(`${pasta}/${item.id}.`) || direto.includes("..") || !/^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/i.test(chave)) return rejeitado("Caminho do arquivo inválido.");
+          const { data: objs } = await db.storage.from("documentos").list(pasta, { search: chave, limit: 5 });
+          const obj = objs?.find((o) => o.name === chave);
+          if (!obj) return rejeitado("Arquivo não encontrado no armazenamento. Envie de novo.");
+          mime = (obj.metadata?.mimetype as string | undefined) ?? "";
+          tamanho = Number(obj.metadata?.size ?? 0);
+          const remover = () => db.storage.from("documentos").remove([direto]);
+          if (!tamanho || tamanho > MAX_DOC_BYTES || !isAllowedMime(mime)) { await remover(); return rejeitado("Arquivo maior que 25 MB ou de tipo não permitido."); }
+          const { data: blob } = await db.storage.from("documentos").download(direto);
+          const cab = blob ? new Uint8Array(await blob.slice(0, 8192).arrayBuffer()) : null;
+          if (!cab || !detectarTipoArquivo(cab, mime)) { await remover(); return rejeitado("O conteúdo do arquivo não confere com o tipo informado."); }
+          caminho = direto;
+        } else {
+          const arq = await arquivoValido(form!.get("arquivo"), ["application/pdf", "image/jpeg", "image/png", "image/heic", "image/webp"]);
+          if (!arq) return rejeitado("Arquivo ausente.");
+          if (typeof arq === "string") return rejeitado(arq);
+          const ext = arq.mime === "application/pdf" ? "pdf" : arq.mime === "image/png" ? "png" : arq.mime === "image/heic" ? "heic" : arq.mime === "image/webp" ? "webp" : "jpg";
+          caminho = `${pasta}/${item.id}.${ext}`;
+          await subir(db, caminho, arq);
+          mime = arq.mime;
+          tamanho = arq.bytes.length;
+        }
         const { error } = await db.from("documentos").insert({
-          id: item.id, cliente_id: v.data.cliente_id, nome: v.data.nome, categoria: v.data.categoria, storage_path: caminho, mime_type: arq.mime, tamanho: arq.bytes.length, enviado_por: session.userId,
+          id: item.id, cliente_id: v.data.cliente_id, nome: v.data.nome, categoria: v.data.categoria, storage_path: caminho, mime_type: mime, tamanho, enviado_por: session.userId,
         });
         if (error && error.code !== "23505") return rejeitado(msgDb(error));
         return resp({ status: "ok", mensagem: "Documento enviado para análise." });
+      }
+
+      // ------------------------------------------------------------ documento entregue sem arquivo (papel, WhatsApp)
+      case "marcar_enviado": {
+        if (!exigir("clientes.write")) return rejeitado("Sem permissão para marcar documentos.");
+        const v = z.object({ cliente_id: UUID, categoria: z.string().trim().min(2).max(60), observacao: txt(200) }).safeParse(p);
+        if (!v.success) return rejeitado("Dados inválidos.");
+        const { data: ja } = await db.from("documentos").select("id").eq("cliente_id", v.data.cliente_id).eq("categoria", v.data.categoria).eq("marcado_enviado", true).is("excluido_em", null).limit(1);
+        if ((ja ?? []).length) return resp({ status: "ok", mensagem: "Documento já estava marcado como entregue." });
+        const { error } = await db.rpc("marcar_documento_enviado", { p_cliente: v.data.cliente_id, p_categoria: v.data.categoria, p_doc: null, p_obs: v.data.observacao ?? "marcado pelo app de campo" });
+        if (error) return rejeitado(msgDb(error));
+        return resp({ status: "ok", mensagem: "Documento marcado como entregue." });
       }
 
       // ------------------------------------------------------------ rota

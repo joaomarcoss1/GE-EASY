@@ -5,20 +5,22 @@ import { carregarImagem, paraJpeg } from "@/lib/campo/imagem";
 import { isValidCPF } from "@/lib/validators";
 import { onlyDigits } from "@/lib/format";
 import { useCampo } from "./contexto";
-import { posicaoAtual } from "./tipos";
+import { hojeISO, posicaoAtual } from "./tipos";
+import { TIPOS_ACAO } from "@/lib/constants";
 
 /**
- * Pré-cadastro rápido (funciona offline): nome, telefone/WhatsApp, CPF validado, cidade, interesse e o
- * consentimento LGPD com data, hora, versão do termo e localização. A duplicidade é checada ao sincronizar.
+ * Cadastro de campo (funciona offline), como o do Comercial: nome, telefone/WhatsApp, CPF validado, endereço, tipo de
+ * ação, assessor e data de entrada (pode ser retroativa). Com o tipo de ação, o processo já é aberto em análise ao
+ * sincronizar. Consentimento LGPD com data, hora, versão do termo e localização. A duplicidade é checada ao sincronizar.
  */
 export function TelaCadastro() {
   const { snap, registrar, aviso, irPara, online } = useCampo();
-  const [f, setF] = useState({ nome: "", telefone: "", documento: "", cidade: "", uf: "", interesse: "", observacoes: "" });
+  const [f, setF] = useState({ nome: "", telefone: "", documento: "", cidade: "", uf: "", interesse: "", observacoes: "", endereco: "", tipo_acao: "", recebido_em: hojeISO(), assessor_id: snap.meu_assessor_id ?? "" });
   const [aceito, setAceito] = useState(false);
   const [verTermo, setVerTermo] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [salvo, setSalvo] = useState<{ id: string; nome: string } | null>(null);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
   const cpf = onlyDigits(f.documento);
   const cpfInvalido = cpf.length > 0 && (cpf.length !== 11 || !isValidCPF(cpf));
 
@@ -34,10 +36,11 @@ export function TelaCadastro() {
       await registrar("pre_cadastro", {
         id, nome: f.nome.trim(), telefone: onlyDigits(f.telefone) || null, documento: cpf || null, cidade: f.cidade.trim() || null, uf: f.uf.trim().toUpperCase() || null,
         interesse: f.interesse.trim() || null, observacoes: f.observacoes.trim() || null, lat: pos?.lat ?? null, lng: pos?.lng ?? null,
+        endereco: f.endereco.trim() || null, tipo_acao: f.tipo_acao || null, assessor_id: f.assessor_id || null, recebido_em: f.recebido_em || null,
         consentimento: { aceito: true, em: new Date().toISOString(), versao: snap.termo_lgpd.versao },
-      }, `Pré-cadastro: ${f.nome.trim().split(" ")[0]}`);
+      }, `${f.tipo_acao ? "Cadastro + processo" : "Pré-cadastro"}: ${f.nome.trim().split(" ")[0]}`);
       setSalvo({ id, nome: f.nome.trim() });
-      setF({ nome: "", telefone: "", documento: "", cidade: "", uf: "", interesse: "", observacoes: "" });
+      setF({ nome: "", telefone: "", documento: "", cidade: "", uf: "", interesse: "", observacoes: "", endereco: "", tipo_acao: "", recebido_em: hojeISO(), assessor_id: snap.meu_assessor_id ?? "" });
       setAceito(false);
     } finally {
       setOcupado(false);
@@ -49,7 +52,7 @@ export function TelaCadastro() {
       <div className="card space-y-4 p-5 text-center">
         <ShieldCheck className="mx-auto h-10 w-10 text-emerald-600" />
         <p className="font-semibold">Pré-cadastro de {salvo.nome} salvo</p>
-        <p className="text-sm text-muted">Será enviado assim que houver internet. Se o CPF já existir na empresa, você será avisado.</p>
+        <p className="text-sm text-muted">Será enviado assim que houver internet. Se o CPF já existir na empresa, você será avisado. Com o tipo de ação, o processo já entra em análise.</p>
         <button type="button" onClick={() => irPara("scanner", { cliente: salvo.id, nome: salvo.nome })} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-500 py-3 font-semibold text-white"><Camera className="h-5 w-5" /> Escanear documentos</button>
         <button type="button" onClick={() => setSalvo(null)} className="w-full rounded-xl border border-line py-3 font-semibold">Novo pré-cadastro</button>
       </div>
@@ -59,7 +62,7 @@ export function TelaCadastro() {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold">Pré-cadastro</h1>
+        <h1 className="text-xl font-bold">Cadastro de cliente</h1>
         {online && <LerDocumento onDados={(d) => setF((x) => ({ ...x, nome: x.nome || (d.nome ?? ""), documento: x.documento || (d.cpf ?? "") }))} />}
       </div>
       <input className="input" placeholder="Nome completo *" value={f.nome} onChange={set("nome")} autoComplete="off" />
@@ -70,6 +73,23 @@ export function TelaCadastro() {
         <input className="input" placeholder="Cidade" value={f.cidade} onChange={set("cidade")} />
         <input className="input" placeholder="UF" maxLength={2} value={f.uf} onChange={set("uf")} />
       </div>
+      <input className="input" placeholder="Endereço (rua, número, bairro, povoado)" value={f.endereco} onChange={set("endereco")} />
+      <select className="input" value={f.tipo_acao} onChange={set("tipo_acao")} aria-label="Tipo de ação">
+        <option value="">Tipo de ação (abre o processo)…</option>
+        {TIPOS_ACAO.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+      </select>
+      {f.tipo_acao && (
+        <label className="block text-xs text-muted">
+          Entrada no escritório (pode ser uma data antiga)
+          <input type="date" className="input mt-1" value={f.recebido_em} max={hojeISO()} onChange={set("recebido_em")} />
+        </label>
+      )}
+      {(snap.assessores ?? []).length > 0 && (
+        <select className="input" value={f.assessor_id} onChange={set("assessor_id")} aria-label="Assessor">
+          <option value="">Sem assessor</option>
+          {(snap.assessores ?? []).map((a) => <option key={a.id} value={a.id}>{a.nome}</option>)}
+        </select>
+      )}
       <input className="input" placeholder="Interesse / produto" value={f.interesse} onChange={set("interesse")} />
       <textarea className="input" rows={2} placeholder="Observações" value={f.observacoes} onChange={set("observacoes")} />
       <div className="rounded-xl border border-line p-3">
@@ -80,7 +100,7 @@ export function TelaCadastro() {
         {verTermo && <p className="mt-2 text-xs text-muted">{snap.termo_lgpd.texto}</p>}
         <p className="mt-2 text-[11px] text-muted">Ficam registrados a data, a hora, a versão do termo e a localização do aceite.</p>
       </div>
-      <button type="button" disabled={ocupado} onClick={salvar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 py-3.5 text-base font-bold text-white">{ocupado && <Loader2 className="h-5 w-5 animate-spin" />}Salvar pré-cadastro</button>
+      <button type="button" disabled={ocupado} onClick={salvar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-700 py-3.5 text-base font-bold text-white">{ocupado && <Loader2 className="h-5 w-5 animate-spin" />}{f.tipo_acao ? "Salvar e abrir processo" : "Salvar pré-cadastro"}</button>
     </div>
   );
 }

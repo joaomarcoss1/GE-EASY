@@ -58,13 +58,38 @@ export interface Snapshot {
   termo_lgpd: { versao: string; texto: string };
   rotas: RotaCampo[];
   pendencias: { id: string; nome: string; cidade: string | null; prazo_documentacao: string | null; faltando: string[] | null }[];
-  carteira: { id: string; nome: string; documento: string | null; cidade: string | null; status_cadastro: string }[];
-  documento_tipos: { categoria: string; nome: string; obrigatorio: boolean }[];
+  carteira: ClienteCampo[];
+  documento_tipos: { categoria: string; nome: string; obrigatorio: boolean; escopo?: string; tipos_acao?: string[] | null }[];
+  /** assessores ativos (para o pré-cadastro) e o cadastro de assessor de quem usa o app */
+  assessores?: { id: string; nome: string }[];
+  meu_assessor_id?: string | null;
   contadores: { despesas_pendentes: number; leads_novos: number };
   ponto_hoje: { id: string; tipo: string; registrado_em: string }[];
 }
 
-export type Tela = "inicio" | "rota" | "cadastro" | "scanner" | "despesa" | "ponto" | "fila" | "ajustes";
+/** Processo do cliente como aparece no app (ficha resumida) */
+export interface CasoCampo {
+  id: string;
+  tipo: string;
+  status: string;
+  setor: string | null;
+  recebido_em: string | null;
+  encaminhamento_obs: string | null;
+  encaminhado_em: string | null;
+}
+export interface ClienteCampo {
+  id: string;
+  nome: string;
+  documento: string | null;
+  cidade: string | null;
+  status_cadastro: string;
+  telefone?: string | null;
+  casos?: CasoCampo[];
+  /** documentos obrigatórios que ainda faltam (cadastro + processos do cliente) */
+  faltando?: string[];
+}
+
+export type Tela = "inicio" | "rota" | "cadastro" | "clientes" | "scanner" | "despesa" | "ponto" | "fila" | "ajustes";
 
 interface Posicao {
   lat: number;

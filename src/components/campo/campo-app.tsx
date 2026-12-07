@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Camera, CloudOff, Home, ListChecks, Loader2, Lock, Map as MapIcon, RefreshCw, Settings, UserPlus } from "lucide-react";
+import { Camera, CloudOff, Home, ListChecks, Loader2, Lock, Map as MapIcon, RefreshCw, Settings, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { enfileirar, pendentes, sincronizar as enviarFila, type ItemFila, type TipoItem } from "@/lib/campo/fila";
 import { apagarTudo, cifrar, conferirPin, decifrar, garantirProprietario, kvGet, kvSet, pendentesDoAparelho, temPin, type Cifrado } from "@/lib/campo/local";
@@ -12,12 +12,13 @@ import { TelaInicio } from "./tela-inicio";
 import { TelaRota } from "./tela-rota";
 import { TelaCadastro } from "./tela-cadastro";
 import { TelaScanner } from "./tela-scanner";
+import { TelaClientes } from "./tela-clientes";
 import { TelaDespesa } from "./tela-despesa";
 import { TelaPonto } from "./tela-ponto";
 import { TelaFila } from "./tela-fila";
 import { TelaAjustes } from "./tela-ajustes";
 
-const TELAS: Tela[] = ["inicio", "rota", "cadastro", "scanner", "despesa", "ponto", "fila", "ajustes"];
+const TELAS: Tela[] = ["inicio", "rota", "cadastro", "clientes", "scanner", "despesa", "ponto", "fila", "ajustes"];
 const BLOQUEIO_MIN = 5;
 
 /** Reaplica sobre o pacote do servidor o que ainda está na fila (o consultor vê o que fez mesmo sem internet). */
@@ -44,7 +45,20 @@ async function aplicarPendentes(base: Snapshot, itens: ItemFila[]): Promise<Snap
       const r = s.rotas.find((x) => x.id === p.rota_id);
       if (r && !(r.assinaturas ?? []).some((a) => a.nome === p.nome)) r.assinaturas = [...(r.assinaturas ?? []), { nome: String(p.nome), pendente: true }];
     } else if (it.tipo === "pre_cadastro") {
-      if (!s.carteira.some((c) => c.id === it.id)) s.carteira.unshift({ id: it.id, nome: String(p.nome), documento: null, cidade: (p.cidade as string) ?? null, status_cadastro: "pre_cadastro" });
+      if (!s.carteira.some((c) => c.id === it.id)) {
+        const tipo = (p.tipo_acao as string | null) ?? null;
+        s.carteira.unshift({
+          id: it.id, nome: String(p.nome), documento: null, cidade: (p.cidade as string) ?? null, status_cadastro: tipo ? "pendente_documentacao" : "pre_cadastro",
+          telefone: (p.telefone as string | null) ?? null,
+          casos: tipo ? [{ id: `${it.id}-caso`, tipo, status: "em_analise", setor: "analise", recebido_em: (p.recebido_em as string | null) ?? null, encaminhamento_obs: null, encaminhado_em: null }] : [],
+          faltando: [],
+        });
+      }
+    } else if (it.tipo === "documento" || it.tipo === "marcar_enviado") {
+      // documento enviado ou marcado como entregue sai da lista do que falta, mesmo antes de sincronizar
+      const nome = s.documento_tipos.find((t) => t.categoria === p.categoria)?.nome;
+      const c = s.carteira.find((x) => x.id === p.cliente_id);
+      if (c && nome) c.faltando = (c.faltando ?? []).filter((f) => f !== nome);
     } else if (it.tipo === "ponto") {
       if (!s.ponto_hoje.some((m) => m.id === it.id)) s.ponto_hoje.push({ id: it.id, tipo: String(p.tipo), registrado_em: String(p.dispositivo_em) });
     }
@@ -246,7 +260,8 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
   const nav: { t: Tela; label: string; icon: React.ReactNode }[] = [
     { t: "inicio", label: "Início", icon: <Home className="h-5 w-5" /> },
     ...(ctx.snap.pode.rotas ? [{ t: "rota" as Tela, label: "Rota", icon: <MapIcon className="h-5 w-5" /> }] : []),
-    ...(ctx.snap.pode.cadastrar ? [{ t: "cadastro" as Tela, label: "Cadastro", icon: <UserPlus className="h-5 w-5" /> }, { t: "scanner" as Tela, label: "Scanner", icon: <Camera className="h-5 w-5" /> }] : []),
+    { t: "clientes" as Tela, label: "Clientes", icon: <Users className="h-5 w-5" /> },
+    ...(ctx.snap.pode.cadastrar ? [{ t: "scanner" as Tela, label: "Scanner", icon: <Camera className="h-5 w-5" /> }] : []),
     { t: "fila", label: "Envios", icon: <ListChecks className="h-5 w-5" /> },
     { t: "ajustes", label: "Ajustes", icon: <Settings className="h-5 w-5" /> },
   ];
@@ -270,6 +285,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
           {tela === "inicio" && <TelaInicio />}
           {tela === "rota" && <TelaRota />}
           {tela === "cadastro" && <TelaCadastro />}
+          {tela === "clientes" && <TelaClientes />}
           {tela === "scanner" && <TelaScanner />}
           {tela === "despesa" && <TelaDespesa />}
           {tela === "ponto" && <TelaPonto />}

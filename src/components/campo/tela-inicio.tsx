@@ -12,11 +12,12 @@ export function TelaInicio() {
   const rotaAtiva = snap.rotas.find((r) => r.status === "em_andamento") ?? snap.rotas.find((r) => r.data === hoje && r.status === "planejada");
   const feitas = rotaAtiva ? rotaAtiva.paradas.filter((p) => p.status === "visitada").length : 0;
   const atalhos = [
-    snap.pode.cadastrar && { t: "cadastro" as const, label: "Pré-cadastro", icon: <UserPlus className="h-6 w-6" /> },
+    snap.pode.cadastrar && { t: "cadastro" as const, label: "Cadastro", icon: <UserPlus className="h-6 w-6" /> },
     snap.pode.cadastrar && { t: "scanner" as const, label: "Scanner", icon: <Camera className="h-6 w-6" /> },
     snap.pode.despesas && { t: "despesa" as const, label: "Despesa", icon: <Receipt className="h-6 w-6" /> },
     snap.pode.ponto && { t: "ponto" as const, label: "Ponto", icon: <Clock className="h-6 w-6" /> },
   ].filter(Boolean) as { t: "cadastro" | "scanner" | "despesa" | "ponto"; label: string; icon: React.ReactNode }[];
+  const comFalta = snap.carteira.filter((c) => (c.faltando ?? []).length > 0).length;
 
   return (
     <div className="space-y-4">
@@ -43,6 +44,11 @@ export function TelaInicio() {
           ))}
         </div>
       )}
+
+      <button type="button" onClick={() => irPara("clientes")} className="card flex w-full items-center gap-3 p-4 text-left">
+        <Users className="h-6 w-6 shrink-0 text-brand-700 dark:text-brand-200" />
+        <span className="min-w-0 flex-1"><b className="block">Meus clientes ({snap.carteira.length})</b><span className="text-xs text-muted">{comFalta ? `${comFalta} com documento faltando` : "Processos e documentos de cada cliente"} · funciona sem internet</span></span>
+      </button>
 
       <a href="/comercial/meu-resumo" className="card flex items-center gap-3 border-2 border-brand-200 p-4 dark:border-brand-800">
         <ClipboardList className="h-6 w-6 shrink-0 text-brand-700 dark:text-brand-200" />

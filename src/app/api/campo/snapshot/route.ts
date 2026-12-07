@@ -7,6 +7,8 @@ import { parametrosRotas } from "@/lib/parametros";
 import { onlyDigits, todayISO } from "@/lib/format";
 import { custoPercurso, kmEstimado } from "@/lib/geo";
 import { protegerApi } from "@/lib/api-auth";
+import { fetchAll } from "@/components/dashboard/fetch-all";
+import { podeUsarCampo } from "@/lib/campo/acesso";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,17 +25,23 @@ export async function GET() {
   if (bloqueio) return bloqueio;
   if (!session) return NextResponse.json({ mensagem: "Sessão expirada." }, { status: 401 });
   if (!session.empresa || !session.profile.active) return NextResponse.json({ revogado: true }, { status: 410 });
+  if (!podeUsarCampo(session.profile)) return NextResponse.json({ mensagem: "Sem acesso ao app de campo." }, { status: 403 });
   const me = session.userId;
   const db = await createClient({ origem: "app" });
+  // carteira: clientes de quem usa o app como consultor OU como assessor (clientes.assessor_id → assessores.user_id)
+  const { data: meusAss } = await db.from("assessores").select("id").eq("user_id", me).eq("ativo", true);
+  const assIds = (meusAss ?? []).map((a) => a.id as string);
+  const daCarteira = `consultor_id.eq.${me}${assIds.length ? `,assessor_id.in.(${assIds.join(",")})` : ""}`;
   const hoje = todayISO();
   const ate = new Date(Date.now() + 8 * 86400_000).toISOString().slice(0, 10);
   const ontem = new Date(Date.now() - 86400_000).toISOString().slice(0, 10);
   const [{ data: rotas }, { data: pend }, { data: carteira }, { data: tipos }, { data: termo }, { count: despesas }, parametros] = await Promise.all([
     db.from("rotas").select("id, nome, data, status, objetivo, iniciada_em, km_planejado, veiculo_id, objetivo_tipo, cidades, corretores, participantes, exige_checklist").eq("consultor_id", me)
       .or(`status.eq.em_andamento,and(status.eq.planejada,data.gte.${hoje},data.lte.${ate}),and(status.eq.concluida,data.gte.${ontem})`).order("data").limit(20),
-    db.from("clientes").select("id, nome, cidade, prazo_documentacao, status_cadastro").eq("consultor_id", me).eq("status_cadastro", "pendente_documentacao").order("prazo_documentacao").limit(40),
-    db.from("clientes").select("id, nome, documento, cidade, status_cadastro, telefone").eq("consultor_id", me).eq("carteira", "consultor").order("updated_at", { ascending: false }).limit(200),
-    db.from("documento_tipos").select("categoria, nome, obrigatorio, aplica_pf, aplica_pj").eq("ativo", true).order("ordem"),
+    db.from("clientes").select("id, nome, cidade, prazo_documentacao, status_cadastro").or(daCarteira).is("excluido_em", null).eq("status_cadastro", "pendente_documentacao").order("prazo_documentacao").limit(40),
+    fetchAll<{ id: string; nome: string; documento: string | null; cidade: string | null; status_cadastro: string; telefone: string | null }>((from, to) =>
+      db.from("clientes").select("id, nome, documento, cidade, status_cadastro, telefone").or(daCarteira).is("excluido_em", null).order("updated_at", { ascending: false }).range(from, to) as never, 3000).then((data) => ({ data })),
+    db.from("documento_tipos").select("categoria, nome, obrigatorio, aplica_pf, aplica_pj, escopo, tipos_acao").eq("ativo", true).order("ordem"),
     db.from("configuracoes").select("valor").eq("chave", "lgpd_termo").maybeSingle(),
     db.from("despesas_rota").select("id", { count: "exact", head: true }).eq("consultor_id", me).eq("status", "lancada"),
     parametrosRotas(),
@@ -82,6 +90,31 @@ export async function GET() {
   }
   const termoV = (termo?.valor ?? {}) as { versao?: string; texto?: string };
 
+  // Ficha resumida de cada cliente da carteira: processos (o RLS esconde os status restritos) e o que falta entregar
+  const cliIds = (carteira ?? []).map((c) => c.id);
+  const casos: { id: string; cliente_id: string; tipo: string; status: string; setor: string | null; recebido_em: string | null; encaminhamento_obs: string | null; encaminhado_em: string | null }[] = [];
+  const docs: { cliente_id: string; categoria: string; analise_status: string | null; marcado_enviado: boolean }[] = [];
+  for (let i = 0; i < cliIds.length; i += 300) {
+    const lote = cliIds.slice(i, i + 300);
+    const [{ data: cs }, { data: ds }] = await Promise.all([
+      db.from("cliente_casos").select("id, cliente_id, tipo, status, setor, recebido_em, encaminhamento_obs, encaminhado_em").in("cliente_id", lote).not("status", "eq", "arquivo_morto"),
+      db.from("documentos").select("cliente_id, categoria, analise_status, marcado_enviado").in("cliente_id", lote).is("excluido_em", null),
+    ]);
+    casos.push(...((cs ?? []) as typeof casos));
+    docs.push(...((ds ?? []) as typeof docs));
+  }
+  const tiposDoc = (tipos ?? []) as { categoria: string; nome: string; obrigatorio: boolean; aplica_pf: boolean; escopo: string | null; tipos_acao: string[] | null }[];
+  const faltandoDe = (clienteId: string, tiposAcao: string[]) => {
+    const entregues = new Set(docs.filter((d) => d.cliente_id === clienteId && (d.marcado_enviado || d.analise_status !== "recusado")).map((d) => d.categoria));
+    return tiposDoc
+      .filter((t) => t.obrigatorio && t.aplica_pf !== false && (t.escopo !== "processo" || !t.tipos_acao?.length || t.tipos_acao.some((x) => tiposAcao.includes(x))))
+      .filter((t) => !entregues.has(t.categoria))
+      .map((t) => t.nome);
+  };
+  const { data: assessoresAtivos } = can(session.profile, "clientes.write")
+    ? await db.from("assessores").select("id, nome").eq("ativo", true).order("nome")
+    : { data: [] };
+
   return NextResponse.json(
     {
       gerado_em: new Date().toISOString(),
@@ -111,8 +144,16 @@ export async function GET() {
       })),
       pendencias: (pend ?? []).map((c) => ({ ...c, faltando: faltaMap.get(c.id) ?? null })),
       // no aparelho só os 4 últimos dígitos do documento (minimização: basta para identificar o cliente)
-      carteira: (carteira ?? []).map((c) => ({ id: c.id, nome: c.nome, documento: c.documento ? `•••${onlyDigits(c.documento).slice(-4)}` : null, cidade: c.cidade, status_cadastro: c.status_cadastro })),
-      documento_tipos: tipos ?? [],
+      carteira: (carteira ?? []).map((c) => {
+        const cs = casos.filter((k) => k.cliente_id === c.id).map((k) => ({ id: k.id, tipo: k.tipo, status: k.status, setor: k.setor, recebido_em: k.recebido_em, encaminhamento_obs: k.encaminhamento_obs, encaminhado_em: k.encaminhado_em }));
+        return {
+          id: c.id, nome: c.nome, documento: c.documento ? `•••${onlyDigits(c.documento).slice(-4)}` : null, cidade: c.cidade, status_cadastro: c.status_cadastro,
+          telefone: c.telefone, casos: cs, faltando: faltandoDe(c.id, cs.map((k) => k.tipo)),
+        };
+      }),
+      documento_tipos: tiposDoc.filter((t) => t.aplica_pf !== false).map((t) => ({ categoria: t.categoria, nome: t.nome, obrigatorio: t.obrigatorio, escopo: t.escopo ?? "cadastro", tipos_acao: t.tipos_acao })),
+      assessores: assessoresAtivos ?? [],
+      meu_assessor_id: assIds[0] ?? null,
       contadores: { despesas_pendentes: despesas ?? 0, leads_novos: leadsNovos },
       ponto_hoje: pontoHoje,
     },

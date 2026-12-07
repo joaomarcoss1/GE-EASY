@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Camera, FileText, Loader2, RotateCcw, Trash2 } from "lucide-react";
+import { AlertTriangle, Camera, CheckCircle2, FileText, Loader2, Paperclip, RotateCcw, Trash2 } from "lucide-react";
+import { DOC_ACCEPT, MAX_DOC_BYTES, resolveMime } from "@/components/documentos/mime";
+import { categoriaPeloNome } from "@/lib/documentos/categoria-pelo-nome";
 import { analisar, carregarImagem, endireitar, paraJpeg, type Filtro } from "@/lib/campo/imagem";
 import { montarPdf } from "@/lib/campo/pdf";
 import type { Quad } from "@/lib/campo/visao";
@@ -22,13 +24,45 @@ export function TelaScanner() {
   const { snap, params, registrar, aviso, irPara } = useCampo();
   const [clienteId, setClienteId] = useState(params.cliente ?? "");
   const [categoria, setCategoria] = useState(snap.documento_tipos[0]?.categoria ?? "outros");
+  const [entregue, setEntregue] = useState<{ obs: string } | null>(null);
+  const anexo = useRef<HTMLInputElement>(null);
   const [paginas, setPaginas] = useState<Pagina[]>([]);
   const [edicao, setEdicao] = useState<{ canvas: HTMLCanvasElement; quad: Quad; problemas: string[]; detectado: boolean } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("cor");
   const [ocupado, setOcupado] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
   const clientes = snap.carteira;
-  const nomeCliente = clientes.find((c) => c.id === clienteId)?.nome ?? params.nome ?? "";
+  const cliente = clientes.find((c) => c.id === clienteId);
+  const nomeCliente = cliente?.nome ?? params.nome ?? "";
+  // documentos do cadastro + os do processo que valem para os tipos de ação do cliente
+  const tiposAcao = (cliente?.casos ?? []).map((k) => k.tipo);
+  const tiposDoc = snap.documento_tipos.filter((t) => t.escopo !== "processo" || !t.tipos_acao?.length || !cliente || t.tipos_acao.some((x) => tiposAcao.includes(x)));
+  const falta = new Set(cliente?.faltando ?? []);
+
+  /** Arquivos já prontos no celular (PDF, Word, Excel, imagens): um ou vários de uma vez, até 25 MB cada */
+  const anexar = async (lista: FileList) => {
+    if (!clienteId) return aviso("Escolha o cliente.", "erro");
+    let n = 0;
+    for (const f of Array.from(lista)) {
+      const mime = resolveMime(f.name, f.type);
+      if (!mime) { aviso(`${f.name}: tipo não permitido.`, "erro"); continue; }
+      if (f.size > MAX_DOC_BYTES) { aviso(`${f.name}: maior que 25 MB.`, "erro"); continue; }
+      const cat = lista.length > 1 ? (categoriaPeloNome(f.name) ?? categoria) : categoria;
+      await registrar("documento", { id: crypto.randomUUID(), cliente_id: clienteId, empresa_id: snap.empresa.id, categoria: cat, nome: f.name.slice(0, 200) }, `Documento: ${f.name}`, [
+        { campo: "arquivo", nome: f.name, blob: new Blob([await f.arrayBuffer()], { type: mime }) },
+      ]);
+      n++;
+    }
+    if (n) aviso(`${n} arquivo(s) salvo(s). Serão enviados para análise.`);
+  };
+
+  const marcarEntregue = async () => {
+    if (!clienteId) return aviso("Escolha o cliente.", "erro");
+    const tipo = snap.documento_tipos.find((t) => t.categoria === categoria);
+    await registrar("marcar_enviado", { id: crypto.randomUUID(), cliente_id: clienteId, categoria, observacao: entregue?.obs.trim() || null }, `Entregue: ${tipo?.nome ?? categoria}`);
+    aviso(`${tipo?.nome ?? "Documento"} marcado como entregue.`);
+    setEntregue(null);
+  };
 
   useEffect(() => () => paginas.forEach((p) => URL.revokeObjectURL(p.url)), [paginas]);
 
@@ -66,7 +100,7 @@ export function TelaScanner() {
       const pdf = montarPdf(await Promise.all(paginas.map(async (p) => ({ jpeg: new Uint8Array(await p.jpeg.arrayBuffer()), largura: p.largura, altura: p.altura }))));
       const tipo = snap.documento_tipos.find((t) => t.categoria === categoria);
       const id = crypto.randomUUID();
-      await registrar("documento", { id, cliente_id: clienteId, categoria, nome: `${tipo?.nome ?? "Documento"} (${paginas.length} pág.).pdf` }, `Documento: ${tipo?.nome ?? categoria}`, [
+      await registrar("documento", { id, cliente_id: clienteId, empresa_id: snap.empresa.id, categoria, nome: `${tipo?.nome ?? "Documento"} (${paginas.length} pág.).pdf` }, `Documento: ${tipo?.nome ?? categoria}`, [
         { campo: "arquivo", nome: "documento.pdf", blob: new Blob([pdf as BlobPart], { type: "application/pdf" }) },
       ]);
       aviso(`Documento salvo (${(pdf.length / 1024 / 1024).toFixed(1)} MB). Será enviado para análise.`);
@@ -87,14 +121,31 @@ export function TelaScanner() {
         {clientes.map((c) => <option key={c.id} value={c.id}>{c.nome}{c.documento ? ` · ${c.documento}` : ""}</option>)}
       </select>
       <select className="input" value={categoria} onChange={(e) => setCategoria(e.target.value)} aria-label="Tipo de documento">
-        {snap.documento_tipos.map((t) => <option key={t.categoria} value={t.categoria}>{t.nome}{t.obrigatorio ? " *" : ""}</option>)}
+        {tiposDoc.map((t) => <option key={t.categoria} value={t.categoria}>{falta.has(t.nome) ? "⚠ " : ""}{t.nome}{t.obrigatorio ? " *" : ""}</option>)}
         <option value="outros">Outros</option>
       </select>
+      {cliente && (cliente.faltando ?? []).length > 0 && <p className="text-xs text-amber-700">Falta: {(cliente.faltando ?? []).join(", ")}</p>}
       <input ref={entrada} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) capturar(f); e.target.value = ""; }} />
       <button type="button" disabled={ocupado} onClick={() => entrada.current?.click()} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-500 py-4 text-base font-bold text-white">
         {ocupado ? <Loader2 className="h-5 w-5 animate-spin" /> : <Camera className="h-5 w-5" />} {paginas.length ? "Próxima página" : "Fotografar documento"}
       </button>
       <p className="text-xs text-muted">Dica: coloque o documento sobre uma superfície escura, com boa luz e sem reflexo.</p>
+      <div className="grid grid-cols-2 gap-2">
+        <input ref={anexo} type="file" multiple accept={DOC_ACCEPT} className="hidden" onChange={(e) => { const l = e.target.files; if (l?.length) void anexar(l); e.target.value = ""; }} />
+        <button type="button" disabled={ocupado} onClick={() => anexo.current?.click()} className="flex items-center justify-center gap-1.5 rounded-xl border border-line py-3 text-sm font-semibold">
+          <Paperclip className="h-4 w-4" /> Anexar arquivo
+        </button>
+        <button type="button" disabled={ocupado} onClick={() => setEntregue(entregue ? null : { obs: "" })} className="flex items-center justify-center gap-1.5 rounded-xl border border-line py-3 text-sm font-semibold">
+          <CheckCircle2 className="h-4 w-4" /> Já entregue
+        </button>
+      </div>
+      {entregue && (
+        <div className="space-y-2 rounded-xl border border-line p-3">
+          <p className="text-sm">Marcar <b>{snap.documento_tipos.find((t) => t.categoria === categoria)?.nome ?? "o documento"}</b> como entregue sem arquivo (papel, WhatsApp…)?</p>
+          <input className="input" placeholder="Observação (opcional): ex.: entregue em papel na visita" value={entregue.obs} onChange={(e) => setEntregue({ obs: e.target.value })} maxLength={200} />
+          <button type="button" onClick={marcarEntregue} className="w-full rounded-xl bg-brand-700 py-2.5 text-sm font-bold text-white">Confirmar entregue</button>
+        </div>
+      )}
       {paginas.length > 0 && (
         <>
           <div className="grid grid-cols-3 gap-2">
