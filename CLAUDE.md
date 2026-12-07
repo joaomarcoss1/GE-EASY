@@ -56,6 +56,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `/acessos` › Por usuário).
 - Fila de habilitação: `habilitadores(empresa)`/`eh_habilitador()` (de `configuracoes.fluxo_processos.habilitacao`) veem todo
   processo em `habilitacao` e os que já mudaram (via `can_access_cliente`); fila em `/administrativo/encaminhados`.
+  Habilitações por mês: `/administrativo/habilitacoes` (`src/lib/habilitacoes.ts`; feitas por `habilitado_em`, a fazer = status
+  `habilitacao` pelo mês em que entrou na fila no histórico) e planilha `/api/habilitacoes?ano=`.
   Gatilho `cliente_caso_avisar_setor`: troca de status por uma pessoa para pendência/exigência/análise/habilitação avisa o
   setor (chave `caso_status:<caso>:<status>:<dia>`; o aviso da ficha usa a mesma chave e substitui texto e link).
 - Clientes do assessor: `clientes.assessor_id` → `assessores.user_id` (o assessor vê os seus; a supervisora, os da equipe via

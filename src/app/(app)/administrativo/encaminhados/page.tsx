@@ -139,7 +139,7 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
       )}
       {habilitador && (
         <Card className="mb-6">
-          <CardHeader icon={<BadgeCheck className="h-4 w-4" />} title={`Fila de habilitação (${hab.length})`} description="Todos os processos “Para habilitação”, os mais antigos primeiro. Habilite com o protocolo do INSS e o estado atual." />
+          <CardHeader icon={<BadgeCheck className="h-4 w-4" />} title={`Fila de habilitação (${hab.length})`} description="Todos os processos “Para habilitação”, os mais antigos primeiro. Habilite com o protocolo do INSS e o estado atual." action={<Link href="/administrativo/habilitacoes" className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Habilitações por mês</Link>} />
           {!hab.length ? <EmptyState title="Nenhum processo esperando habilitação" /> : (
             <div className="overflow-x-auto">
               <table className="table-base">
