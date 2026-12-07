@@ -80,7 +80,7 @@ export default async function HabilitacoesPage({ searchParams }: { searchParams:
             {a} <span className={a === ano ? "text-white/80" : "text-muted"}>· {contar(a)}</span>
           </Link>
         ))}
-        <span className="ml-auto text-sm text-muted"><b className="text-fg">{feitasAno}</b> habilitada(s) em {ano} · <b className="text-fg">{aFazerTotal}</b> para habilitar</span>
+        <span className="ml-auto text-sm text-muted"><b className="text-fg">{feitasAno}</b> habilitada(s) em {ano} · <b className="text-fg">{aFazerTotal}</b> na fila para habilitar agora</span>
       </div>
 
       {/* resumo do ano: um quadro por mês */}
