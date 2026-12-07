@@ -98,6 +98,12 @@ export async function signOut() {
   redirect("/login");
 }
 
+/** Saída do app de campo: volta para a tela de entrada do app (no celular), não para o login do computador. */
+export async function signOutCampo() {
+  await encerrarSessao({ origem: "app_campo" });
+  redirect("/campo/entrar");
+}
+
 /** Saída por inatividade (chamada pelo vigia de sessão no navegador). */
 export async function signOutInatividade() {
   await encerrarSessao({ motivo: "inatividade" });

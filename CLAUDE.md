@@ -115,7 +115,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,
   tanque, avaria assinada) obrigatórios para iniciar/finalizar rotas com veículo; `rota_assinaturas`; relatório
   `/rotas/[id]/relatorio`. App de campo: `/campo` (tipos de fila `checklist` e `assinatura_rota`).
-- App de campo (2026-12): acesso só com `podeUsarCampo` (`src/lib/campo/acesso.ts`: rotas, cadastro, despesas ou ponto). Carteira =
+- App de campo (2026-12): entrada própria `/campo/entrar` (pública; login do celular que leva direto a `/campo`, instalar na tela inicial;
+  atalho curto `/app`; sem sessão, `/campo*` e `/app` vão para lá; sair/revogado voltam para lá via `signOutCampo`). Acesso só com `podeUsarCampo` (`src/lib/campo/acesso.ts`: rotas, cadastro, despesas ou ponto). Carteira =
   clientes do consultor OU do assessor (`clientes.assessor_id` → `assessores.user_id`) com a ficha resumida (processos visíveis e
   documentos obrigatórios faltando) na tela "Clientes". Cadastro do app = o do Comercial (tipo de ação, assessor, entrada retroativa,
   abre `cliente_casos` em análise, origem `app_campo`). Scanner: tipos filtrados pelo tipo de ação, anexar arquivos (até 25 MB, os

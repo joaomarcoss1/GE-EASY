@@ -5,7 +5,7 @@ import { Camera, CloudOff, Home, ListChecks, Loader2, Lock, Map as MapIcon, Refr
 import { cn } from "@/lib/cn";
 import { enfileirar, pendentes, sincronizar as enviarFila, type ItemFila, type TipoItem } from "@/lib/campo/fila";
 import { apagarTudo, cifrar, conferirPin, decifrar, garantirProprietario, kvGet, kvSet, pendentesDoAparelho, temPin, type Cifrado } from "@/lib/campo/local";
-import { signOut } from "@/lib/actions/auth";
+import { signOutCampo } from "@/lib/actions/auth";
 import { Ctx, type CampoCtx } from "./contexto";
 import type { CheckinCampo, Snapshot, Tela } from "./tipos";
 import { TelaInicio } from "./tela-inicio";
@@ -100,7 +100,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
   const atualizarPacote = useCallback(async () => {
     try {
       const r = await fetch("/api/campo/snapshot", { cache: "no-store" });
-      if (r.status === 410) { router.replace("/login?revogado=1"); return; }
+      if (r.status === 410) { router.replace("/campo/entrar?motivo=revogado"); return; }
       if (!r.ok) return;
       const novo = (await r.json()) as Snapshot;
       await kvSet("snapshot", await cifrar(novo));
@@ -116,7 +116,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
     setSinc(true);
     try {
       const r = await enviarFila();
-      if (r.revogado) { router.replace("/login?revogado=1"); return; }
+      if (r.revogado) { router.replace("/campo/entrar?motivo=revogado"); return; }
       if (r.enviados) aviso(`${r.enviados} registro(s) enviado(s).`);
       if (r.enviados || !r.offline) await atualizarPacote();
       else await recalcular(snapBase);
@@ -203,7 +203,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
           Esses registros foram feitos por outro usuário e ainda não chegaram ao sistema. Para enviá-los, saia e entre com a conta
           de quem os registrou. Eles ficam guardados com segurança até lá.
         </p>
-        <form action={signOut}>
+        <form action={signOutCampo}>
           <button type="submit" className="rounded-xl bg-brand-700 px-5 py-2.5 font-semibold text-white">Sair e entrar com a outra conta</button>
         </form>
         <button
@@ -234,7 +234,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
             const r = await conferirPin(pin);
             setPin("");
             if (r === "ok") setBloqueado(false);
-            else if (r === "apagado") router.replace("/login?revogado=1");
+            else if (r === "apagado") router.replace("/campo/entrar?motivo=revogado");
             else aviso("PIN incorreto. Após 5 erros os dados do aparelho são apagados.", "erro");
           }}
         >

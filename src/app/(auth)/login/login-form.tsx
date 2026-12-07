@@ -5,7 +5,7 @@ import { Eye, EyeOff, Lock, Mail, AlertCircle } from "lucide-react";
 import { signIn } from "@/lib/actions/auth";
 import { SubmitButton } from "@/components/ui/form";
 
-export function LoginForm({ next }: { next?: string }) {
+export function LoginForm({ next, rotulo = "Entrar no GE EASY" }: { next?: string; rotulo?: string }) {
   const [state, action] = useActionState(signIn, {});
   const [show, setShow] = useState(false);
   return (
@@ -36,7 +36,7 @@ export function LoginForm({ next }: { next?: string }) {
           </button>
         </div>
       </div>
-      <SubmitButton variant="accent" className="h-12 w-full text-[15px]">Entrar no GE EASY</SubmitButton>
+      <SubmitButton variant="accent" className="h-12 w-full text-[15px]">{rotulo}</SubmitButton>
       <p className="text-center text-xs text-muted">Entrou com nome de usuário e esqueceu a senha? Peça uma nova à gestão.</p>
     </form>
   );

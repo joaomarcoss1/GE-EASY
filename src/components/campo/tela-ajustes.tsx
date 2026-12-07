@@ -5,7 +5,7 @@ import { Bell, KeyRound, LogOut, Trash2 } from "lucide-react";
 import { apagarTudo, definirPin, idDoAparelho, kvSet, temPin } from "@/lib/campo/local";
 import { pendentes } from "@/lib/campo/fila";
 import { salvarPushAssinatura } from "@/lib/actions/campo";
-import { signOut } from "@/lib/actions/auth";
+import { signOutCampo } from "@/lib/actions/auth";
 import { useCampo } from "./contexto";
 
 const b64ParaBytes = (b64: string) => {
@@ -46,8 +46,8 @@ export function TelaAjustes({ vapidKey }: { vapidKey: string }) {
     const pend = (await pendentes()).length;
     if (pend && !confirm(`Há ${pend} registro(s) ainda não enviados. Se sair agora eles serão perdidos. Continuar?`)) return;
     await apagarTudo();
-    await signOut();
-    router.replace("/login");
+    await signOutCampo();
+    router.replace("/campo/entrar");
   };
 
   return (

@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { AREA_COOKIE, EMPRESA_COOKIE, alvoDoHost, areaDoCaminho } from "@/lib/tenant";
 
-const PUBLIC_PATHS = ["/login", "/esqueci-senha", "/redefinir-senha", "/auth", "/acesso-pendente", "/privacidade", "/.well-known", "/empresa-nao-encontrada", "/f", "/cadastro"];
+const PUBLIC_PATHS = ["/campo/entrar", "/login", "/esqueci-senha", "/redefinir-senha", "/auth", "/acesso-pendente", "/privacidade", "/.well-known", "/empresa-nao-encontrada", "/f", "/cadastro"];
 /** Webhooks (assinatura verificada na rota) e endpoints públicos (limite por IP + anti-robô) não usam sessão. */
 const SEM_SESSAO = ["/api/cron/", "/api/webhooks/", "/api/publico/"];
 const COOKIE_OPTS = { path: "/", sameSite: "lax" as const, secure: process.env.NODE_ENV === "production", maxAge: 60 * 60 * 24 * 180 };
@@ -73,8 +73,18 @@ export async function updateSession(request: NextRequest) {
   if (!user && !isPublic) {
     if (isApi) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.search = path !== "/" ? `?next=${encodeURIComponent(path)}` : "";
+    // app de campo (e o atalho /app): a entrada é a tela própria do app, pensada para o celular
+    const campo = path === "/campo" || path.startsWith("/campo/") || path === "/app";
+    url.pathname = campo ? "/campo/entrar" : "/login";
+    url.search = campo ? (path.startsWith("/campo") && path !== "/campo" ? `?next=${encodeURIComponent(path)}` : "") : path !== "/" ? `?next=${encodeURIComponent(path)}` : "";
+    return aplicar(NextResponse.redirect(url));
+  }
+
+  // já entrou: a tela de entrada do app vai direto ao app
+  if (user && path === "/campo/entrar") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/campo";
+    url.search = "";
     return aplicar(NextResponse.redirect(url));
   }
 
