@@ -11,12 +11,19 @@ const DOC_MIME_TYPES = [
   "image/jpeg",
   "image/webp",
   "image/heic",
+  "image/heif",
+  "image/gif",
+  "image/bmp",
+  "image/tiff",
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.ms-excel",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   "text/plain",
   "text/csv",
+  "application/rtf",
+  "application/vnd.oasis.opendocument.text",
+  "application/vnd.oasis.opendocument.spreadsheet",
 ] as const;
 
 const EXT_TO_MIME: Record<string, (typeof DOC_MIME_TYPES)[number]> = {
@@ -24,6 +31,16 @@ const EXT_TO_MIME: Record<string, (typeof DOC_MIME_TYPES)[number]> = {
   png: "image/png",
   jpg: "image/jpeg",
   jpeg: "image/jpeg",
+  jpe: "image/jpeg",
+  jfif: "image/jpeg",
+  heif: "image/heif",
+  gif: "image/gif",
+  bmp: "image/bmp",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  rtf: "application/rtf",
+  odt: "application/vnd.oasis.opendocument.text",
+  ods: "application/vnd.oasis.opendocument.spreadsheet",
   webp: "image/webp",
   heic: "image/heic",
   doc: "application/msword",
@@ -34,7 +51,7 @@ const EXT_TO_MIME: Record<string, (typeof DOC_MIME_TYPES)[number]> = {
   csv: "text/csv",
 };
 
-export const DOC_ACCEPT = ".pdf,.png,.jpg,.jpeg,.webp,.heic,.doc,.docx,.xls,.xlsx,.txt,.csv";
+export const DOC_ACCEPT = ".pdf,.png,.jpg,.jpeg,.jpe,.jfif,.webp,.heic,.heif,.gif,.bmp,.tif,.tiff,.doc,.docx,.rtf,.odt,.xls,.xlsx,.ods,.txt,.csv";
 
 export const isAllowedMime = (mime: string | null | undefined) => !!mime && (DOC_MIME_TYPES as readonly string[]).includes(mime);
 

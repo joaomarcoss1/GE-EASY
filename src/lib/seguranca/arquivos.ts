@@ -32,12 +32,23 @@ export function detectarTipoArquivo(b: Uint8Array, mime: string): boolean {
     case "image/webp":
       return starts(b, [0x52, 0x49, 0x46, 0x46]) && starts(b, [0x57, 0x45, 0x42, 0x50], 8);
     case "image/heic":
+    case "image/heif":
       return starts(b, [0x66, 0x74, 0x79, 0x70], 4); // ....ftyp
+    case "image/gif":
+      return starts(b, [0x47, 0x49, 0x46, 0x38]); // GIF8
+    case "image/bmp":
+      return starts(b, [0x42, 0x4d]); // BM
+    case "image/tiff":
+      return starts(b, [0x49, 0x49, 0x2a, 0x00]) || starts(b, [0x4d, 0x4d, 0x00, 0x2a]); // II*. / MM.*
+    case "application/rtf":
+      return starts(b, [0x7b, 0x5c, 0x72, 0x74, 0x66]); // {\rtf
     case "application/msword":
     case "application/vnd.ms-excel":
       return starts(b, OLE);
     case "application/vnd.openxmlformats-officedocument.wordprocessingml.document":
     case "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":
+    case "application/vnd.oasis.opendocument.text":
+    case "application/vnd.oasis.opendocument.spreadsheet":
       return starts(b, ZIP);
     case "text/plain":
     case "text/csv":

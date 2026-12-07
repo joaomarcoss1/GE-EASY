@@ -98,6 +98,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   a fila da Central de documentação ignora esses registros. O quadro também lista "Documentos do processo" (procuração assinada,
   autodeclaração assinada, provas rurais, certidão de nascimento e laudos/atestados) com o mesmo botão; documentos "em análise" também podem ser marcados (o arquivo
   em conferência já vem escolhido e sai da fila); procuração/contrato marcados sem arquivo também ligam as assinaturas do processo.
+- Envio de documentos: um, vários ou a pasta inteira na ficha do cliente, na aba do processo jurídico e na tela `/documentos`
+  (`EnviarDocumentosCliente`: escolhe o cliente e envia ali). Formatos em `components/documentos/mime.ts` (PDF, Word DOC/DOCX/RTF/ODT,
+  Excel XLS/XLSX/ODS, imagens JPG/PNG/WEBP/HEIC/HEIF/GIF/BMP/TIFF, TXT, CSV; bucket `documentos` igual) com assinatura conferida.
 - Envio da pasta do cliente: `DocumentUploader` aceita pasta (arrastar ou "Enviar a pasta inteira", até 300 arquivos, 3 envios
   simultâneos); `/documentos/importar-pastas` sobe a pasta com as pastas de vários clientes e reconhece cada cliente
   (`localizarClientesDasPastas`: CPF no nome da pasta, nome igual ou provável único; busca manual `buscarClienteParaPasta`).

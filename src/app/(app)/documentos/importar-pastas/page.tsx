@@ -27,7 +27,7 @@ export default async function ImportarPastasPage() {
         <li>• A pasta de cada cliente com o nome dele (de preferência com o CPF) é reconhecida sozinha. Se não for, busque o cliente na linha da pasta.</li>
         <li>• Subpastas (RG, Contrato, Provas rurais…) e nomes de arquivos definem a categoria. O que não der para saber vai como “Outros” e pode ser reclassificado na lista de documentos.</li>
         <li>• Contrato e procuração enviados marcam as assinaturas do processo e completam o checklist do cadastro automaticamente.</li>
-        <li>• Arquivos aceitos: PDF, imagens, Word, Excel, TXT e CSV, até 25 MB cada.</li>
+        <li>• Arquivos aceitos: PDF, Word (DOC, DOCX, RTF, ODT), Excel (XLS, XLSX, ODS), imagens (JPG, PNG, HEIC, WEBP, GIF, BMP, TIFF), TXT e CSV, até 25 MB cada.</li>
       </ul>
     </>
   );

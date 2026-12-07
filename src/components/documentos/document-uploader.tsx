@@ -58,7 +58,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId, clienteNome
   const pastaRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const toast = useToast();
-  const aceitaPasta = !processoId && !!clienteId;
+  const aceitaPasta = !!processoId || !!clienteId;
 
   const addFiles = useCallback(
     async (lista: ArquivoComCaminho[]) => {
@@ -70,12 +70,14 @@ export function DocumentUploader({ empresaId, clienteId, processoId, clienteNome
       const raiz = entrada.find((a) => partesDoCaminho(a.caminho).length > 1);
       const pasta = raiz ? partesDoCaminho(raiz.caminho)[0] : "";
       setAviso(pasta || ignorados || limite ? { pasta, ignorados, limite } : null);
+      if (pasta) setCategoria("auto");
       setPastaEstranha(pasta && clienteNome && !pastaPareceDoCliente(pasta, { nome: clienteNome, documento: clienteDocumento ?? null }) ? pasta : null);
 
       // o que já está no sistema (mesmo nome e tamanho) não é enviado de novo
       let existentes = new Set<string>();
-      if (clienteId && !processoId && entrada.length) {
-        const { data } = await createClient().from("documentos").select("nome, tamanho").eq("cliente_id", clienteId).is("excluido_em", null).limit(2000);
+      if ((clienteId || processoId) && entrada.length) {
+        const base = createClient().from("documentos").select("nome, tamanho").is("excluido_em", null).limit(2000);
+        const { data } = await (processoId ? base.eq("processo_id", processoId) : base.eq("cliente_id", clienteId!));
         existentes = new Set((data ?? []).map((d) => `${d.nome}|${d.tamanho}`));
       }
       setItems((prev) => {
@@ -119,7 +121,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId, clienteNome
     const porCategoria = new Map<string, number>();
     setProgress({ done: 0, total: queue.length });
     // até 3 envios ao mesmo tempo (pasta com muitos arquivos)
-    await emParalelo(queue, processoId ? 1 : 3, async (item) => {
+    await emParalelo(queue, 3, async (item) => {
       update(item.key, { status: "enviando", error: undefined });
       const cat = categoriaDe(item);
       const erro = processoId
@@ -176,8 +178,8 @@ export function DocumentUploader({ empresaId, clienteId, processoId, clienteNome
         <div className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-700 dark:bg-brand-900/50 dark:text-brand-200">
           {lendo ? <Loader2 className="h-6 w-6 animate-spin" /> : <CloudUpload className="h-6 w-6" />}
         </div>
-        <p className="mt-3 text-sm font-semibold">{lendo ? "Lendo a pasta…" : aceitaPasta ? "Arraste os arquivos ou a pasta do cliente aqui, ou clique para selecionar" : "Arraste os arquivos aqui ou clique para selecionar"}</p>
-        <p className="mt-1 text-xs text-muted">PDF, imagens (JPG, PNG, WEBP, HEIC), Word, Excel, TXT ou CSV · até 25 MB cada{aceitaPasta ? ` · até ${MAX_FILES} arquivos por vez` : ""}</p>
+        <p className="mt-3 text-sm font-semibold">{lendo ? "Lendo a pasta…" : aceitaPasta ? `Arraste os arquivos ou a pasta ${processoId ? "do processo" : "do cliente"} aqui, ou clique para selecionar` : "Arraste os arquivos aqui ou clique para selecionar"}</p>
+        <p className="mt-1 text-xs text-muted">PDF, Word, Excel, imagens (JPG, PNG, HEIC, GIF, TIFF…), TXT ou CSV · um ou vários de uma vez · até 25 MB cada{aceitaPasta ? ` · até ${MAX_FILES} arquivos por vez` : ""}</p>
         {aceitaPasta && (
           <button type="button" onClick={(e) => { e.stopPropagation(); pastaRef.current?.click(); }}
             className="mt-3 inline-flex items-center gap-2 rounded-xl border border-line bg-surface px-3 py-1.5 text-sm font-semibold hover:bg-surface-2">
@@ -268,7 +270,7 @@ export function DocumentUploader({ empresaId, clienteId, processoId, clienteNome
               Categoria
             </label>
             <select id="doc-categoria" value={categoria} onChange={(e) => setCategoria(e.target.value)} className="input h-9 w-full sm:w-80" disabled={busy}>
-              {!processoId && <option value="auto">Automático (pelo nome ou pela pasta)</option>}
+              <option value="auto">Automático (pelo nome ou pela pasta)</option>
               {DOC_CATEGORIAS.filter((c) => c.value !== "dossie").map((c) => (
                 <option key={c.value} value={c.value}>
                   {c.label}

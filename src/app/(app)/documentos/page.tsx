@@ -15,6 +15,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { FilterSelect, Pagination, SearchInput } from "@/components/ui/filters";
 import { DocumentosTable, type DocumentoRow } from "@/components/documentos/documentos-table";
 import { ClientePicker } from "@/components/documentos/cliente-picker";
+import { EnviarDocumentosCliente } from "@/components/documentos/enviar-documentos-cliente";
 import { getGoogleStatus } from "@/components/documentos/google-status";
 import { can } from "@/lib/rbac";
 
@@ -58,17 +59,17 @@ export default async function DocumentosPage({ searchParams }: { searchParams: P
       </div>
 
       <Card className="mb-6">
-        <CardBody className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <CardBody className="space-y-4">
           <div className="flex items-start gap-3">
             <div className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-accent-50 text-accent-600 dark:bg-accent-900/30 dark:text-accent-200">
               <UploadCloud className="h-5 w-5" />
             </div>
             <div>
               <p className="text-sm font-semibold">Enviar novos documentos</p>
-              <p className="text-xs text-muted">O envio é feito na ficha do cliente, para que cada arquivo fique vinculado à carteira certa.</p>
+              <p className="text-xs text-muted">Escolha o cliente e envie aqui mesmo: um arquivo, vários de uma vez ou a pasta inteira (PDF, Word, Excel e imagens). Cada arquivo fica vinculado ao cliente.</p>
             </div>
           </div>
-          <ClientePicker options={clientes} />
+          {session.empresa ? <EnviarDocumentosCliente empresaId={session.empresa.id} options={clientes} /> : <ClientePicker options={clientes} />}
         </CardBody>
       </Card>
 
