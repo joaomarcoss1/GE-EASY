@@ -44,6 +44,8 @@ interface Caso {
   corretor_principal: string | null;
   pericia_em: string | null;
   avaliacao_em: string | null;
+  prazo_em: string | null;
+  prazo_motivo: string | null;
   status: string;
   setor: string | null;
   encaminhamento_obs: string | null;
@@ -235,7 +237,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
                             </form>
                           )}
                           <DossieButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} compacto />
-                          {podeEditar && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por }} hidden={{ id: c.id }} title="Editar processo" description={`${c.clientes.nome} · ${c.tipo}`} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
+                          {podeEditar && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por, pericia_em: c.pericia_em, avaliacao_em: c.avaliacao_em, prazo_em: c.prazo_em, prazo_motivo: c.prazo_motivo }} hidden={{ id: c.id }} title="Editar processo" description={`${c.clientes.nome} · ${c.tipo}`} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                           {wa && (
                             <a href={wa} target="_blank" rel="noopener noreferrer" title="Conversar no WhatsApp" aria-label={`WhatsApp de ${c.clientes.nome}`} className="grid h-8 w-8 place-items-center rounded-lg bg-emerald-600 text-white transition hover:bg-emerald-700">
                               <MessageCircle className="h-4 w-4" />

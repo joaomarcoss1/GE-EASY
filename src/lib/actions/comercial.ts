@@ -396,12 +396,17 @@ const casoSchema = z.object({
   protocolo_inss: zs.text(40),
   situacao_atual: zs.text(300),
   observacoes: zs.text(4000),
+  // prazos que alertam o setor (null limpa)
+  pericia_em: zs.date(),
+  avaliacao_em: zs.date(),
+  prazo_em: zs.date(),
+  prazo_motivo: zs.text(200),
   // correção de quem habilitou e quando (só a gestão: metas.ver_equipe)
   habilitado_em: zs.date().refine((v) => !v || (v >= "2000-01-01" && v <= todayISO()), "Data de habilitação inválida"),
   habilitado_por: zs.uuid(),
 });
 
-/** Edita a data de entrada no escritório (pode ser retroativa), protocolo do INSS, estado atual e observações do processo. */
+/** Edita a data de entrada no escritório (pode ser retroativa), protocolo do INSS, estado atual, observações e prazos do processo. */
 export async function editarCaso(_: ActionState, formData: FormData): Promise<ActionState> {
   const g = await guard("clientes.write");
   if ("denied" in g) return g.denied;

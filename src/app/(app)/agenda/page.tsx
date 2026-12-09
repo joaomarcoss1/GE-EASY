@@ -20,7 +20,8 @@ import { FilterSelect, SegmentTabs } from "@/components/ui/filters";
 import { StatCard } from "@/components/ui/stat-card";
 import { AgendaProvider, ListView, MonthView, NewEventButton, TipoLegend, WeekView } from "@/components/agenda/agenda-client";
 import { addDays, addMonths, dayRange, endOfMonth, isYmd, monthTitle, spIsoFromMs, spStartOfDay, startOfMonth, startOfWeek, toLocal, weekTitle } from "@/components/agenda/date-utils";
-import { eventoFields, fromAgendaEvento, fromGoogleEvent, fromPrazo, type CalEvent } from "@/components/agenda/shared";
+import { eventoFields, fromAgendaEvento, fromGoogleEvent, fromPrazo, fromPrazoOperacional, type CalEvent } from "@/components/agenda/shared";
+import { rotuloSetor, type PrazoOperacional } from "@/lib/prazos-operacionais";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -139,6 +140,16 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
           responsavel_nome: p.responsavel_id ? (profiles.get(p.responsavel_id)?.full_name ?? null) : null,
         }),
       );
+    }
+  }
+
+  // Prazos de documentação e de processos (exigência, perícia, avaliação, fichas) pelos quais a pessoa responde;
+  // quem vê todos os clientes vê todos. Com filtro de responsável, só os da própria pessoa.
+  if (!resp || resp === userId) {
+    const { data: ops } = await supabase.rpc("prazos_operacionais", { p_de: rangeStart, p_ate: rangeEnd });
+    for (const p of (ops ?? []) as PrazoOperacional[]) {
+      if (resp && !p.meu) continue;
+      events.push(fromPrazoOperacional({ ...p, setorLabel: rotuloSetor(p.setor) }));
     }
   }
 

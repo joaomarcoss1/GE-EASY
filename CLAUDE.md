@@ -112,6 +112,13 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `cliente_casos.contrato_assinado`/`procuracao_assinada` (categorias `contrato_assinado`/`contrato`/`procuracao`/`contrato_procuracao`;
   contrato com "procura" no nome conta como procuração; só liga, nunca desliga). Envio de arquivos sugere a categoria pelo nome
   (`src/lib/documentos/categoria-pelo-nome.ts`; uploader em "Automático").
+- Prazos de documentação e de processos: `_prazos_operacionais(empresa, de, ate)` (só service role; exigência, perícia, avaliação,
+  `cliente_casos.prazo_em`/`prazo_motivo` (prazo livre em "Editar processo"), itens de ficha com prazo e documentação do cadastro, cada um
+  com o setor e os responsáveis: departamento pelo nome via `membros_departamento`/`responsaveis_setor_caso`, habilitadores, encaminhado,
+  assessor; sem ninguém = admin/gestor) e `prazos_operacionais(de, ate)` (o que a pessoa responde; `clientes.ver_todos` vê todos).
+  Alerta `alertas_prazos_processos()` (8h; D-3, D-1, no dia, vencido no 1º dia e a cada 7; substituiu `alertas_exigencias`;
+  documentação usa a chave `doc-prazo:` da rotina da carteira). Tela `/administrativo/prazos`, Agenda (somente leitura) e Google Agenda
+  de cada responsável (`sincronizarPrazosOperacionaisGoogle`, vínculos em `agenda_google_itens`).
 - Inconsistências: `inconsistencias_processos()`/`inconsistencias_rotas()` (invoker), tela `/administrativo/inconsistencias`.
 - Planilhas: `src/lib/planilha` (exceljs, logo embutida, cabeçalho, data/autor). Exportações devolvem .xlsx (`?formato=csv` legado).
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,

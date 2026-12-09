@@ -5,7 +5,7 @@ import { googleConfigured } from "@/lib/env";
 import { sincronizarProcessoDatajud } from "@/lib/integracoes/datajud";
 import { buscarComunicacoesDjen, importarComunicacoes, isoDiasAtras, oabsMonitoradas } from "@/lib/integracoes/djen";
 import { arquivarDocumentoNoDrive, getDriveEscritorio } from "@/lib/integracoes/drive";
-import { sincronizarPendentesAgenda } from "@/lib/integracoes/agenda";
+import { sincronizarPendentesAgenda, sincronizarPrazosOperacionaisGoogle } from "@/lib/integracoes/agenda";
 import { enviarPushPendentes } from "@/lib/integracoes/push";
 import { enviarPendentes, processarCampanhas, processarFila } from "@/lib/integracoes/whatsapp";
 import { enviarRelatoriosMensais } from "@/lib/relatorios/envio";
@@ -147,6 +147,13 @@ async function executar(req: NextRequest) {
     const r = await sincronizarPendentesAgenda(admin, usuarios, 40, fim);
     resumo.agenda = r;
     if (r.prazos || r.eventos || r.falhas) await registrar(null, "agenda", r.falhas ? "parcial" : "ok", `Rotina: ${r.prazos} prazo(s) e ${r.eventos} compromisso(s) enviados`, r);
+    // prazos de documentação e de processos (exigência, perícia, fichas…) no Google de cada responsável
+    if (Date.now() < fim - 12_000) {
+      const op = await sincronizarPrazosOperacionaisGoogle(admin, usuarios, 60, fim);
+      resumo.agenda_prazos = op;
+      if (op.criados || op.atualizados || op.removidos || op.falhas)
+        await registrar(null, "agenda", op.falhas ? "parcial" : "ok", `Rotina: prazos de processos ${op.criados} criado(s), ${op.atualizados} atualizado(s), ${op.removidos} removido(s)`, op);
+    }
   }
 
   // ---------------------------------------------------------- Retenção de dados técnicos

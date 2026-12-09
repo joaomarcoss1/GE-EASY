@@ -73,6 +73,7 @@ const ALL_NAV: NavGroup[] = [
       { href: "/administrativo/processos", label: "Processos dos clientes", icon: "FolderSearch", permission: "clientes.ver_todos" },
       { href: "/administrativo/pendencias", label: "Pendências (fichas)", icon: "ClipboardList", permission: "fichas.pendencias" },
       { href: "/administrativo/exigencias", label: "Exigências (fichas)", icon: "ClipboardList", permission: "fichas.exigencias" },
+      { href: "/administrativo/prazos", label: "Prazos dos processos", icon: "AlarmClock", permission: "clientes.view" },
       { href: "/metas/processos", label: "Metas", icon: "Target", permission: "clientes.view" },
       { href: "/comercial/meu-resumo", label: "Meu resumo do dia", icon: "ClipboardList", permission: "clientes.view" },
       { href: "/administrativo/habilitacoes", label: "Habilitações por mês", icon: "CalendarCheck", permission: "clientes.ver_todos" },

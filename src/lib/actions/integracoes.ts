@@ -9,7 +9,7 @@ import { DriveError, driveFolderUrl, findOrCreateFolder, getAccessToken } from "
 import { parseOab } from "@/lib/juridico/djen";
 import { sincronizarProcessoDatajud } from "@/lib/integracoes/datajud";
 import { buscarComunicacoesDjen, importarComunicacoes, isoDiasAtras, oabsMonitoradas, type OabMonitorada } from "@/lib/integracoes/djen";
-import { sincronizarPendentesAgenda } from "@/lib/integracoes/agenda";
+import { sincronizarPendentesAgenda, sincronizarPrazosOperacionaisGoogle } from "@/lib/integracoes/agenda";
 import { RAIZ_NOME, arquivarDocumentoNoDrive, garantirPasta, getDriveEscritorio, salvarGoogleDoc } from "@/lib/integracoes/drive";
 import { montarDocumentoModelo } from "@/lib/juridico/modelo-contexto";
 import { dbError, formToObject, guard, isUuid, limitar, zodErrors } from "./utils";
@@ -126,6 +126,12 @@ export async function sincronizarMinhaAgenda(): Promise<ActionState> {
   if (!(await getAccessToken(g.session.userId))) return { error: "Conecte sua conta Google em Configurações › Integrações." };
   const supabase = await createClient();
   const r = await sincronizarPendentesAgenda(supabase, [g.session.userId], 60);
+  // prazos de documentação/processos pelos quais a pessoa responde (lista calculada no banco só para ela)
+  if (hasServiceRole()) {
+    const op = await sincronizarPrazosOperacionaisGoogle(createAdminClient(), [g.session.userId], 40);
+    r.prazos += op.criados + op.atualizados;
+    r.falhas += op.falhas;
+  }
   await log("agenda", r.falhas ? "parcial" : "ok", `${r.prazos} prazo(s) e ${r.eventos} compromisso(s) enviados`, r);
   revalidatePath("/agenda");
   revalidatePath("/prazos");

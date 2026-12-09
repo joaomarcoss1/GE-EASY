@@ -209,3 +209,44 @@ export function fromPrazo(p: {
     fatal: p.fatal,
   };
 }
+
+/** Prazo de documentação/processo (exigência, perícia, ficha…) exibido na agenda (dia inteiro, somente leitura). */
+export function fromPrazoOperacional(p: {
+  chave: string;
+  tipo: string;
+  data: string;
+  titulo: string;
+  detalhe: string | null;
+  cliente_id: string;
+  cliente_nome: string | null;
+  setorLabel: string;
+}): CalEvent {
+  const inicio = `${p.data}T00:00:00-03:00`;
+  const fim = `${p.data}T23:59:59-03:00`;
+  return {
+    id: `prazo-op:${p.chave}`,
+    source: "prazo",
+    titulo: p.cliente_nome ? `${p.titulo} · ${p.cliente_nome}` : p.titulo,
+    tipo: "prazo",
+    status: "agendado",
+    inicio,
+    fim,
+    dia_inteiro: true,
+    ...localParts(inicio, fim, true),
+    local: null,
+    link_reuniao: null,
+    descricao: p.detalhe,
+    cliente_id: p.cliente_id,
+    cliente_nome: p.cliente_nome,
+    oportunidade_id: null,
+    responsavel_id: null,
+    responsavel_nome: `Setor ${p.setorLabel}`,
+    lembrete_minutos: null,
+    google_event_id: null,
+    htmlLink: null,
+    canEdit: false,
+    href: `/clientes/${p.cliente_id}`,
+    subtitle: p.cliente_nome ?? "Abrir cliente",
+    fatal: p.tipo === "exigencia",
+  };
+}

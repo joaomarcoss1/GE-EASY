@@ -7,6 +7,10 @@ export const CASO_FIELDS: FieldDef[] = [
   { name: "protocolo_inss", label: "Protocolo do INSS", span: 6, placeholder: "Número do protocolo", help: "Obrigatório para processos habilitados." },
   { name: "situacao_atual", label: "Estado atual do processo", type: "textarea", rows: 2, span: 6, placeholder: "Ex.: aguardando perícia em 12/12; em análise no INSS" },
   { name: "observacoes", label: "Observações", type: "textarea", rows: 4, span: 6 },
+  { name: "pericia_em", label: "Perícia do INSS", type: "date", span: 3, section: "Prazos (alertam o setor responsável)" },
+  { name: "avaliacao_em", label: "Avaliação social", type: "date", span: 3 },
+  { name: "prazo_em", label: "Prazo do processo", type: "date", span: 3, help: "Ex.: aguardando idade, retorno do INSS, entrega de documento." },
+  { name: "prazo_motivo", label: "Motivo do prazo", span: 3, placeholder: "Ex.: completa a idade" },
 ];
 
 /**

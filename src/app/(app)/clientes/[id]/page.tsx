@@ -61,7 +61,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
     supabase.from("tarefas").select("*").eq("cliente_id", id).order("vencimento", { ascending: true }).limit(50),
     supabase.from("documentos").select("id", { count: "exact", head: true }).eq("cliente_id", id),
   ]);
-  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, habilitado_por, pericia_em, avaliacao_em, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes, contrato_assinado, procuracao_assinada").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
+  const { data: casosData } = await supabase.from("cliente_casos").select("id, ano, item, tipo, corretor, recebido_em, habilitado_em, habilitado_por, pericia_em, avaliacao_em, prazo_em, prazo_motivo, status, setor, pendencia, exigencia_cumprida, exigencia_prazo, exigencia_prorrogada, protocolo_inss, situacao_atual, situacao_planilha, observacoes, contrato_assinado, procuracao_assinada").eq("cliente_id", id).order("recebido_em", { ascending: false, nullsFirst: false });
   const casos = casosData ?? [];
   // "Cliente desde": o cadastro ou a entrada mais antiga de um processo no escritório (datas retroativas)
   const clienteDesde = [new Date(cliente.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), ...casos.map((c) => c.recebido_em as string | null)]
@@ -280,7 +280,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
           {casos.length === 0 && <p className="px-5 py-6 text-sm text-muted">Nenhum processo de benefício ainda. Use “Novo processo” para abrir o primeiro.</p>}
           {casos.length > 0 && <div className="overflow-x-auto">
             <table className="table-base">
-              <thead><tr><th>Tipo</th><th>Assessor</th><th>Entrada</th><th>Habilitado</th><th>Perícia / avaliação</th><th>Situação</th></tr></thead>
+              <thead><tr><th>Tipo</th><th>Assessor</th><th>Entrada</th><th>Habilitado</th><th>Perícia / avaliação / prazo</th><th>Situação</th></tr></thead>
               <tbody>
                 {casos.map((c) => (
                   <tr key={c.id}>
@@ -288,12 +288,12 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                     <td className="text-sm">{c.corretor ?? "—"}</td>
                     <td className="whitespace-nowrap text-sm">{c.recebido_em ? date(c.recebido_em) : "—"}</td>
                     <td className="whitespace-nowrap text-sm">{c.habilitado_em ? date(c.habilitado_em) : "—"}{c.habilitado_por && <div className="text-xs text-muted">por {profiles.get(c.habilitado_por as string)?.full_name ?? "—"}</div>}</td>
-                    <td className="whitespace-nowrap text-sm">{[c.pericia_em, c.avaliacao_em].filter(Boolean).map((x) => date(x as string)).join(" · ") || "—"}</td>
+                    <td className="whitespace-nowrap text-sm">{[c.pericia_em, c.avaliacao_em].filter(Boolean).map((x) => date(x as string)).join(" · ") || (c.prazo_em ? "" : "—")}{c.prazo_em && <div className="text-xs font-medium text-amber-700 dark:text-amber-300">Prazo {date(c.prazo_em as string)}{c.prazo_motivo ? ` · ${c.prazo_motivo}` : ""}</div>}</td>
                     <td>
                       <div className="flex flex-wrap gap-1">
                         {canWrite && <EncaminharButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
                         {canWrite ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
-                        {canWrite && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
+                        {canWrite && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por, pericia_em: c.pericia_em, avaliacao_em: c.avaliacao_em, prazo_em: c.prazo_em, prazo_motivo: c.prazo_motivo }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                         <DossieButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} compacto />
                         {c.status === "exigencia" && <ExigenciaPrazo casoId={c.id} prazo={c.exigencia_prazo} prorrogada={c.exigencia_prorrogada} podeProrrogar={canWrite} />}
                         {c.pendencia && <Badge tone="amber">{optionLabel(CASO_PENDENCIAS, c.pendencia)}</Badge>}

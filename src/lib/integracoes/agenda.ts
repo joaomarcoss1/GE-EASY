@@ -4,6 +4,7 @@ import { env } from "@/lib/env";
 import { formatCNJ } from "@/lib/juridico/cnj";
 import { toSpIso } from "@/components/agenda/date-utils";
 import { deleteCalendarEvent, getAccessToken, upsertCalendarEvent, type CalendarEventInput } from "@/lib/google";
+import { descricaoPrazo, tituloPrazo, type PrazoOperacional } from "@/lib/prazos-operacionais";
 
 /** Prazo => evento de dia inteiro no vencimento, com lembretes 2 dias e 1 dia antes (9h). */
 function prazoParaEvento(p: {
@@ -134,6 +135,86 @@ export async function sincronizarPendentesAgenda(db: SupabaseClient, todos: stri
       } else resultado.falhas++;
     } catch {
       resultado.falhas++;
+    }
+  }
+  return resultado;
+}
+
+/**
+ * Prazos de documentação e de processos (exigência, perícia, avaliação, fichas, prazo do processo) no Google Agenda de
+ * cada responsável conectado: cria, atualiza quando a data ou o título mudam e remove os que deixaram de existir.
+ * Usa o cliente service role (`_prazos_operacionais` e `agenda_google_itens` não são do usuário): só chame após autorizar.
+ */
+export async function sincronizarPrazosOperacionaisGoogle(admin: SupabaseClient, usuarios: string[], limite = 60, prazoFinal = Date.now() + 40_000) {
+  const resultado = { criados: 0, atualizados: 0, removidos: 0, falhas: 0 };
+  if (!usuarios.length) return resultado;
+  const hoje = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10);
+  const ate = new Date(Date.now() - 3 * 3600_000 + 90 * 86400_000).toISOString().slice(0, 10);
+  const { data: vinculos } = await admin.from("empresa_membros").select("empresa_id, user_id").eq("ativo", true).in("user_id", usuarios);
+  const porEmpresa = new Map<string, string[]>();
+  for (const v of vinculos ?? []) porEmpresa.set(v.empresa_id as string, [...(porEmpresa.get(v.empresa_id as string) ?? []), v.user_id as string]);
+  let ops = 0;
+  for (const [empresa, pessoas] of porEmpresa) {
+    const { data: prazos, error } = await admin.rpc("_prazos_operacionais", { p_empresa: empresa, p_de: hoje, p_ate: ate });
+    if (error) {
+      console.error("[agenda.prazos-op]", error.message);
+      resultado.falhas++;
+      continue;
+    }
+    const lista = (prazos ?? []) as (PrazoOperacional & { responsaveis: string[] })[];
+    const { data: atuais } = await admin.from("agenda_google_itens").select("user_id, chave, google_event_id, data, titulo").eq("empresa_id", empresa).in("user_id", pessoas);
+    const enviados = new Map((atuais ?? []).map((a) => [`${a.user_id}|${a.chave}`, a as { user_id: string; chave: string; google_event_id: string; data: string; titulo: string }]));
+    const desejados = new Set<string>();
+    for (const p of lista) {
+      for (const u of p.responsaveis ?? []) {
+        if (!pessoas.includes(u)) continue;
+        const k = `${u}|${p.chave}`;
+        desejados.add(k);
+        const titulo = tituloPrazo(p).slice(0, 200);
+        const atual = enviados.get(k);
+        if (atual && atual.data === p.data && atual.titulo === titulo) continue;
+        if (ops >= limite || prazoFinal - Date.now() < 12_000) return resultado;
+        ops++;
+        try {
+          const gid = await upsertCalendarEvent(
+            u,
+            {
+              titulo,
+              descricao: [descricaoPrazo(p), `${env.siteUrl}/clientes/${p.cliente_id}`].join("\n"),
+              inicio: p.data,
+              fim: p.data,
+              dia_inteiro: true,
+              lembretes: [2340, 900],
+              cor: p.tipo === "exigencia" ? "11" : "5",
+            },
+            atual?.google_event_id ?? null,
+          );
+          if (!gid) {
+            resultado.falhas++;
+            continue;
+          }
+          await admin
+            .from("agenda_google_itens")
+            .upsert({ user_id: u, chave: p.chave, empresa_id: empresa, google_event_id: gid, data: p.data, titulo, updated_at: new Date().toISOString() });
+          if (atual) resultado.atualizados++;
+          else resultado.criados++;
+        } catch {
+          resultado.falhas++;
+        }
+      }
+    }
+    // Saíram da lista: prazo cumprido/removido (apaga o evento futuro) ou já passou (só esquece o vínculo)
+    for (const [k, a] of enviados) {
+      if (desejados.has(k)) continue;
+      if (ops >= limite || prazoFinal - Date.now() < 12_000) return resultado;
+      ops++;
+      try {
+        if (a.data >= hoje) await deleteCalendarEvent(a.user_id, a.google_event_id);
+        await admin.from("agenda_google_itens").delete().eq("user_id", a.user_id).eq("chave", a.chave);
+        resultado.removidos++;
+      } catch {
+        resultado.falhas++;
+      }
     }
   }
   return resultado;

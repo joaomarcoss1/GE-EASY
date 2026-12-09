@@ -343,12 +343,14 @@ function EventDetails({ event, actions, onEdit, onClose }: { event: CalEvent; ac
       {!google && event.href && (
         <div className="space-y-2">
           <Link href={event.href} className="inline-flex h-10 items-center gap-2 rounded-xl border border-line bg-surface px-4 text-sm font-semibold hover:bg-surface-2">
-            <ExternalLink className="h-4 w-4" /> {event.href.startsWith("/processos/") ? "Abrir processo" : "Ver agenda de prazos"}
+            <ExternalLink className="h-4 w-4" /> {event.href.startsWith("/processos/") ? "Abrir processo" : event.href.startsWith("/clientes/") ? "Abrir cliente" : "Ver agenda de prazos"}
           </Link>
           {!event.canEdit && (event.source === "prazo" || event.tipo === "audiencia") && (
             <p className="text-xs text-muted">
               {event.source === "prazo"
-                ? "Prazos são gerenciados na Agenda de prazos ou na aba Prazos do processo."
+                ? event.href.startsWith("/clientes/")
+                  ? "Prazo do processo do cliente (exigência, perícia, ficha ou documentação): altere na ficha do cliente."
+                  : "Prazos são gerenciados na Agenda de prazos ou na aba Prazos do processo."
                 : "Audiências são gerenciadas pela aba Audiências do processo (a agenda é atualizada automaticamente)."}
             </p>
           )}
