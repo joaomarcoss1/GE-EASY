@@ -1,8 +1,8 @@
 "use client";
-import { useActionState, useCallback, useEffect, useRef } from "react";
+import { useActionState, useCallback, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import dynamic from "next/dynamic";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import { cn } from "@/lib/cn";
 import type { Option } from "@/lib/constants";
 import type { ActionState } from "@/lib/actions/types";
@@ -163,6 +163,8 @@ function Field({ field, defaultValue, error }: { field: FieldDef; defaultValue?:
         </span>
       </label>
     );
+  } else if (t === "password") {
+    control = <CampoSenha common={common} placeholder={field.placeholder} />;
   } else {
     const masked = ["documento", "tel", "cep", "cnj"].includes(t);
     const htmlType = t === "money" || t === "percent" ? "text" : masked ? "text" : t;
@@ -181,7 +183,7 @@ function Field({ field, defaultValue, error }: { field: FieldDef; defaultValue?:
           onInput={masked ? (e) => ((e.target as HTMLInputElement).value = maskInput(t, (e.target as HTMLInputElement).value)) : undefined}
           onBlur={t === "cep" ? (e) => void preencherPorCep(e.currentTarget) : undefined}
           className={cn("input", t === "money" && "pl-10", t === "percent" && "pr-9")}
-          autoComplete={t === "password" ? "new-password" : t === "email" ? "email" : "off"}
+          autoComplete={t === "email" ? "email" : "off"}
         />
         {t === "percent" && <span className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">%</span>}
       </div>
@@ -331,5 +333,35 @@ function FieldWithSection({ header, children }: { header: string | null; childre
       </div>
       {children}
     </>
+  );
+}
+
+/**
+ * Campo de senha com o botão "Ver": mostra o que foi digitado por alguns segundos, para conferir antes de salvar,
+ * e volta a esconder sozinho. A senha já salva nunca vem para a tela (o campo começa vazio).
+ */
+function CampoSenha({ common, placeholder }: { common: React.InputHTMLAttributes<HTMLInputElement>; placeholder?: string }) {
+  const [visivel, setVisivel] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const alternar = () => {
+    if (timer.current) clearTimeout(timer.current);
+    if (visivel) return setVisivel(false);
+    setVisivel(true);
+    timer.current = setTimeout(() => setVisivel(false), 5000);
+  };
+  return (
+    <div className="relative">
+      <input {...common} type={visivel ? "text" : "password"} placeholder={placeholder} className="input pr-20" autoComplete="new-password" spellCheck={false} />
+      <button
+        type="button"
+        onClick={alternar}
+        className="absolute right-2 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-muted hover:bg-surface-2 hover:text-fg"
+        aria-label={visivel ? "Esconder a senha" : "Ver a senha por alguns segundos"}
+        title={visivel ? "Esconder" : "Ver por 5 segundos para conferir"}
+      >
+        {visivel ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />} {visivel ? "Ocultar" : "Ver"}
+      </button>
+    </div>
   );
 }

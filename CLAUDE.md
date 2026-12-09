@@ -19,7 +19,7 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
 - A área `consultor` (enum) aparece como **Comercial**; pessoas que trazem clientes são **assessores** (tabela `assessores`,
   CPF, contato, comprovante em `empresas/<id>/assessores/<id>/`, `acordo_comercial`). Gerir: `consultores.manage`.
   Assessor da empresa "Administrativo G7" (categoria `administrativo`) recebe clientes de assessor que saiu ou não pode atender.
-- Cadastro enxuto do cliente: `/comercial/clientes/novo` → `cadastrarClienteComercial` (`actions/comercial.ts`): senha gov
+- Cadastro enxuto do cliente: `/comercial/clientes/novo` → `cadastrarClienteComercial` (`actions/comercial.ts`): senha gov (campo `password` do `ResourceForm` com botão "Ver" por 5 s)
   cifrada em `clientes.senha_gov_enc` (nunca enviar ao navegador; ver com `verSenhaGov`, auditado), anexos só PDF/JPEG,
   e abre o processo em `cliente_casos` com status `em_analise`. Endereço completo (CEP, rua, número, complemento, bairro, cidade, UF,
   `ponto_referencia`); anexos do cadastro vão do navegador direto ao Storage (até 20 MB cada, `registerDocumento`), o servidor só
