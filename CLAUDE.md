@@ -119,6 +119,11 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   Alerta `alertas_prazos_processos()` (8h; D-3, D-1, no dia, vencido no 1º dia e a cada 7; substituiu `alertas_exigencias`;
   documentação usa a chave `doc-prazo:` da rotina da carteira). Tela `/administrativo/prazos`, Agenda (somente leitura) e Google Agenda
   de cada responsável (`sincronizarPrazosOperacionaisGoogle`, vínculos em `agenda_google_itens`).
+- Botões de conclusão (`components/processos/concluir-caso-buttons.tsx`; ficha do cliente, lista de processos, Encaminhados):
+  "Pendência cumprida"/"Exigência cumprida" → `cumprirCaso` → RPC `cumprir_caso` (exige `processos.status_restritos`; grava
+  `pendencia_cumprida_em/_por` ou `exigencia_cumprida_em/_por` + `exigencia_situacao`, recusa se há ficha aberta do mesmo tipo e encaminha
+  para análise ou habilitação via `encaminhar_caso`). "Concedido" → `concederCaso` → RPC `conceder_caso`: status `deferido` (rótulo
+  "Concedido"), `concedido_em/_por`; `setor_do_status('deferido')` = `arquivo` (vai para o arquivamento).
 - Inconsistências: `inconsistencias_processos()`/`inconsistencias_rotas()` (invoker), tela `/administrativo/inconsistencias`.
 - Planilhas: `src/lib/planilha` (exceljs, logo embutida, cabeçalho, data/autor). Exportações devolvem .xlsx (`?formato=csv` legado).
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,

@@ -242,9 +242,9 @@ export const SETORES_PROCESSO: { value: "analise" | "pendencias" | "exigencias" 
   { value: "analise", label: "Análise", descricao: "Conferir o processo e decidir o próximo passo", status: ["em_analise"], tone: "sky" },
   { value: "pendencias", label: "Pendências", descricao: "Falta assinatura, documento ou contato com o cliente", status: ["pendencia"], tone: "amber" },
   { value: "exigencias", label: "Exigências", descricao: "Exigência do INSS a cumprir (prazo de 7 dias)", status: ["exigencia"], tone: "red" },
-  { value: "comercial", label: "Comercial", descricao: "Habilitação, resultado do INSS e acompanhamento do cliente", status: ["habilitacao", "habilitado", "aguardando_idade", "indeferido", "deferido", "outros"], tone: "accent" },
+  { value: "comercial", label: "Comercial", descricao: "Habilitação, resultado do INSS e acompanhamento do cliente", status: ["habilitacao", "habilitado", "aguardando_idade", "indeferido", "outros"], tone: "accent" },
   { value: "ajuizamento", label: "Ajuizamento", descricao: "Encaminhar para ajuizar a ação judicial", status: ["ajuizar", "judicializado"], tone: "violet" },
-  { value: "arquivo", label: "Arquivo", descricao: "Encerrar o processo", status: ["arquivo_morto"], tone: "slate" },
+  { value: "arquivo", label: "Arquivo", descricao: "Processos concedidos e encerrados", status: ["deferido", "arquivo_morto"], tone: "slate" },
 ];
 
 export const DOSSIE_DESTINOS: Option[] = [
@@ -655,7 +655,7 @@ export const CASO_STATUS: Option[] = [
   { value: "exigencia", label: "Exigência", tone: "red" },
   { value: "habilitacao", label: "Para habilitação", tone: "accent" },
   { value: "habilitado", label: "Habilitado", tone: "green" },
-  { value: "deferido", label: "Deferido", tone: "green" },
+  { value: "deferido", label: "Concedido", tone: "green" },
   { value: "indeferido", label: "Indeferido", tone: "red" },
   { value: "aguardando_idade", label: "Aguardando idade", tone: "brand" },
   { value: "ajuizar", label: "Para ajuizar", tone: "violet" },

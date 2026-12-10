@@ -33,6 +33,7 @@ import { casoFields } from "@/components/processos/caso-fields";
 import { abrirProcessoCliente, editarCaso } from "@/lib/actions/comercial";
 import { novoProcessoFields } from "@/components/processos/novo-processo-fields";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
+import { ConcluirCasoButtons } from "@/components/processos/concluir-caso-buttons";
 import { HistoricoEncaminhamentos, type Encaminhamento } from "@/components/processos/historico-encaminhamentos";
 import { pessoasEquipe, pessoasPorSetor } from "@/lib/setores";
 import { DossieButton } from "@/components/dossie/dossie-button";
@@ -292,6 +293,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                     <td>
                       <div className="flex flex-wrap gap-1">
                         {canWrite && <EncaminharButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
+                        {canWrite && <ConcluirCasoButtons casoId={c.id} cliente={cliente.nome} tipo={c.tipo} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} pessoas={pessoas} />}
                         {canWrite ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
                         {canWrite && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por, pericia_em: c.pericia_em, avaliacao_em: c.avaliacao_em, prazo_em: c.prazo_em, prazo_motivo: c.prazo_motivo }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                         <DossieButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} compacto />

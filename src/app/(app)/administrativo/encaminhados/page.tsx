@@ -3,6 +3,7 @@ import Link from "next/link";
 import { BadgeCheck, Gavel, Inbox, Send } from "lucide-react";
 import { date, dateTime, maskDocumento } from "@/lib/format";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
+import { ConcluirCasoButtons } from "@/components/processos/concluir-caso-buttons";
 import { pessoasPorSetor } from "@/lib/setores";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -98,6 +99,7 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
                     <td>
                       <div className="flex items-center gap-1">
                         {podeMudar && <EncaminharButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
+                        {podeMudar && <ConcluirCasoButtons casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} pessoas={pessoas} />}
                         <DossieButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} compacto />
                       </div>
                     </td>

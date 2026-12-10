@@ -557,3 +557,59 @@ export async function prorrogarExigencia(casoId: string): Promise<ActionState> {
   const [a, m, d] = String(data[0].exigencia_prazo).split("-");
   return { ok: true, message: `Prazo prorrogado para ${d}/${m}/${a}.` };
 }
+
+const cumprirSchema = z.object({
+  caso_id: zs.requiredUuid("o processo"),
+  tipo: z.enum(["pendencia", "exigencia"], { error: "Tipo inválido" }),
+  destino: z.enum(["analise", "habilitacao"], { error: "Escolha para onde o processo vai" }),
+  destinatario_id: zs.uuid(),
+  observacao: zs.text(800),
+});
+
+/**
+ * "Pendência cumprida" / "Exigência cumprida": grava a data e quem cumpriu e envia o processo para análise ou habilitação
+ * (RPC `cumprir_caso`, que avisa o setor ou a pessoa escolhida). Conta nos indicadores de quem cumpriu.
+ */
+export async function cumprirCaso(_: ActionState, formData: FormData): Promise<ActionState> {
+  const g = await guard("clientes.write");
+  if ("denied" in g) return g.denied;
+  if (!can(g.session.profile, "processos.status_restritos")) return { error: "Você não tem acesso a pendências e exigências." };
+  const parsed = cumprirSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrors(parsed.error);
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data: caso } = await supabase.from("cliente_casos").select("cliente_id").eq("id", v.caso_id).maybeSingle();
+  const { error } = await supabase.rpc("cumprir_caso", { p_caso: v.caso_id, p_tipo: v.tipo, p_destino: v.destino, p_destinatario: v.destinatario_id ?? null, p_obs: v.observacao ?? null });
+  if (error) return ["22023", "42501", "23514", "P0001"].includes(error.code ?? "") && error.message ? { error: error.message } : dbError(error);
+  revalidatePath("/administrativo/processos");
+  revalidatePath("/administrativo/encaminhados");
+  revalidatePath("/administrativo/prazos");
+  revalidatePath("/administrativo");
+  if (caso?.cliente_id) revalidatePath(`/clientes/${caso.cliente_id}`);
+  const oque = v.tipo === "pendencia" ? "Pendência cumprida" : "Exigência cumprida";
+  return { ok: true, message: `${oque}. Processo enviado para ${v.destino === "analise" ? "análise" : "habilitação"}.` };
+}
+
+const concederSchema = z.object({
+  caso_id: zs.requiredUuid("o processo"),
+  concedido_em: zs.date().refine((d) => !d || (d >= "2000-01-01" && d <= todayISO()), "Data inválida"),
+  observacao: zs.text(300),
+});
+
+/** "Processo concedido": status Concedido (deferido), data e quem lançou; o processo vai para o setor Arquivo. */
+export async function concederCaso(_: ActionState, formData: FormData): Promise<ActionState> {
+  const g = await guard("clientes.write");
+  if ("denied" in g) return g.denied;
+  const parsed = concederSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrors(parsed.error);
+  const v = parsed.data;
+  const supabase = await createClient();
+  const { data: caso } = await supabase.from("cliente_casos").select("cliente_id").eq("id", v.caso_id).maybeSingle();
+  const { error } = await supabase.rpc("conceder_caso", { p_caso: v.caso_id, p_data: v.concedido_em ?? null, p_obs: v.observacao ?? null });
+  if (error) return ["22023", "42501", "23514", "P0001"].includes(error.code ?? "") && error.message ? { error: error.message } : dbError(error);
+  revalidatePath("/administrativo/processos");
+  revalidatePath("/administrativo");
+  revalidatePath("/dashboard");
+  if (caso?.cliente_id) revalidatePath(`/clientes/${caso.cliente_id}`);
+  return { ok: true, message: "Processo concedido e enviado para o arquivo." };
+}

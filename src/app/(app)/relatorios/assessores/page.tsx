@@ -91,7 +91,7 @@ export default async function RelatorioAssessoresPage({ searchParams }: { search
           <CardHeader title="Resumo por assessor" description="Clique para ver só os processos de um assessor" />
           <div className="overflow-x-auto">
             <table className="table-base">
-              <thead><tr><th>Assessor</th><th className="text-right">Processos</th><th className="text-right">Em análise</th><th className="text-right">Pendência</th><th className="text-right">Exigência</th><th className="text-right">Habilitados</th><th className="text-right">Deferidos</th><th className="text-right">Sem assinatura</th></tr></thead>
+              <thead><tr><th>Assessor</th><th className="text-right">Processos</th><th className="text-right">Em análise</th><th className="text-right">Pendência</th><th className="text-right">Exigência</th><th className="text-right">Habilitados</th><th className="text-right">Concedidos</th><th className="text-right">Sem assinatura</th></tr></thead>
               <tbody>
                 {ranking.map(([id, lista]) => {
                   const s = porStatus(lista);

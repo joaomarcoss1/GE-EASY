@@ -24,6 +24,7 @@ import { casoFields } from "@/components/processos/caso-fields";
 import { abrirFicha } from "@/lib/actions/fichas-pendencia";
 import { DossieButton } from "@/components/dossie/dossie-button";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
+import { ConcluirCasoButtons } from "@/components/processos/concluir-caso-buttons";
 import { pessoasEquipe, pessoasPorSetor } from "@/lib/setores";
 
 export const metadata: Metadata = { title: "Processos dos clientes" };
@@ -227,6 +228,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
                         <td>
                           <div className="flex items-center gap-1">
                           {podeEditar && <EncaminharButton casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} status={c.status} setor={c.setor} pessoas={pessoas} protocolo={c.protocolo_inss} situacao={c.situacao_atual} compacto />}
+                          {podeEditar && <ConcluirCasoButtons casoId={c.id} cliente={c.clientes.nome} tipo={c.tipo} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} pessoas={pessoas} />}
                           {podeEditar && ((c.status === "pendencia" && can(profile, "fichas.pendencias")) || (c.status === "exigencia" && can(profile, "fichas.exigencias"))) && (
                             <form action={abrirFicha}>
                               <input type="hidden" name="caso_id" value={c.id} />
