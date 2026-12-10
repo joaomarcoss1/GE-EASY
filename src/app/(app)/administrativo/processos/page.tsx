@@ -25,6 +25,7 @@ import { abrirFicha } from "@/lib/actions/fichas-pendencia";
 import { DossieButton } from "@/components/dossie/dossie-button";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
 import { ConcluirCasoButtons } from "@/components/processos/concluir-caso-buttons";
+import { EditarEncaminhamentoButton } from "@/components/processos/editar-encaminhamento-button";
 import { pessoasEquipe, pessoasPorSetor } from "@/lib/setores";
 
 export const metadata: Metadata = { title: "Processos dos clientes" };
@@ -50,6 +51,7 @@ interface Caso {
   status: string;
   setor: string | null;
   encaminhamento_obs: string | null;
+  encaminhado_por: string | null;
   pendencia: string | null;
   exigencia_prazo: string | null;
   exigencia_prorrogada: boolean;
@@ -70,7 +72,7 @@ const TONS: Record<string, string> = {
 
 /** Base de processos administrativos (benefícios) com busca por consultor, cidade, tipo e situação, e relatórios para a gestão. */
 export default async function ProcessosClientesPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const { profile, empresa } = await requirePermission("clientes.ver_todos");
+  const { profile, empresa, userId } = await requirePermission("clientes.ver_todos");
   const sp = await searchParams;
   const f = lerFiltros(sp);
   const pessoas = can(profile, "clientes.write") ? await pessoasPorSetor(empresa?.id) : {};
@@ -223,7 +225,12 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
                           {(c.protocolo_inss || c.situacao_atual) && <div className="mt-1 max-w-xs text-xs text-muted">{c.protocolo_inss ? <>Protocolo <b className="text-fg">{c.protocolo_inss}</b></> : null}{c.protocolo_inss && c.situacao_atual ? " · " : ""}{c.situacao_atual}</div>}
                           {c.status === "habilitado" && !c.protocolo_inss && <div className="mt-1 text-xs font-semibold text-red-600">Habilitado sem protocolo do INSS</div>}
                           {c.observacoes && <div className="mt-1 max-w-xs truncate text-xs text-muted" title={c.observacoes}>{c.observacoes}</div>}
-                          {c.encaminhamento_obs && <div className="mt-1 max-w-xs truncate text-xs text-brand-700 dark:text-brand-300" title={c.encaminhamento_obs}>↪ {c.encaminhamento_obs}</div>}
+                          {c.encaminhamento_obs && (
+                            <div className="mt-1 flex max-w-xs items-center gap-1 text-xs text-brand-700 dark:text-brand-300">
+                              <span className="truncate" title={c.encaminhamento_obs}>↪ {c.encaminhamento_obs}</span>
+                              {c.encaminhado_por === userId && <EditarEncaminhamentoButton casoId={c.id} texto={c.encaminhamento_obs} />}
+                            </div>
+                          )}
                         </td>
                         <td>
                           <div className="flex items-center gap-1">

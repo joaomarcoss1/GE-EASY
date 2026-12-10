@@ -41,7 +41,7 @@ import { DossieButton } from "@/components/dossie/dossie-button";
 export const metadata: Metadata = { title: "Cliente" };
 
 export default async function ClientePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; novo_processo?: string }> }) {
-  const { profile, empresa } = await requirePermission("clientes.view");
+  const { profile, empresa, userId } = await requirePermission("clientes.view");
   const { id } = await params;
   const { tab = "geral", novo_processo } = await searchParams;
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
@@ -68,7 +68,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
   const clienteDesde = [new Date(cliente.created_at).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" }), ...casos.map((c) => c.recebido_em as string | null)]
     .filter((d): d is string => !!d).sort()[0];
   const [{ data: encData }, pessoas] = await Promise.all([
-    casos.length ? supabase.from("caso_encaminhamentos").select("id, caso_id, de_setor, para_setor, de_status, para_status, destinatario_id, observacao, por, em").eq("cliente_id", id).order("em", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
+    casos.length ? supabase.from("caso_encaminhamentos").select("id, caso_id, de_setor, para_setor, de_status, para_status, destinatario_id, observacao, por, em, editado_em").eq("cliente_id", id).order("em", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
     can(profile, "clientes.write") ? pessoasPorSetor(empresa?.id) : Promise.resolve({}),
   ]);
   const encPorCaso = new Map<string, Encaminhamento[]>();
@@ -308,7 +308,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                       </p>
                       {(c.protocolo_inss || c.situacao_atual) && <p className="mt-1 max-w-sm text-xs text-muted">{c.protocolo_inss ? `Protocolo ${c.protocolo_inss}` : ""}{c.protocolo_inss && c.situacao_atual ? " · " : ""}{c.situacao_atual ?? ""}</p>}
                       {c.observacoes && <p className="mt-1 max-w-sm text-xs text-muted">{c.observacoes}</p>}
-                      <HistoricoEncaminhamentos itens={encPorCaso.get(c.id) ?? []} nomes={Object.fromEntries([...profiles.entries()].map(([k, p]) => [k, p.full_name ?? ""]))} />
+                      <HistoricoEncaminhamentos meuId={userId} itens={encPorCaso.get(c.id) ?? []} nomes={Object.fromEntries([...profiles.entries()].map(([k, p]) => [k, p.full_name ?? ""]))} />
                     </td>
                   </tr>
                 ))}

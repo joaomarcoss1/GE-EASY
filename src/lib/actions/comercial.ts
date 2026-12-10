@@ -613,3 +613,26 @@ export async function concederCaso(_: ActionState, formData: FormData): Promise<
   if (caso?.cliente_id) revalidatePath(`/clientes/${caso.cliente_id}`);
   return { ok: true, message: "Processo concedido e enviado para o arquivo." };
 }
+
+const editarEncSchema = z.object({
+  encaminhamento_id: zs.uuid(),
+  caso_id: zs.uuid(),
+  observacao: zs.required("O que precisa ser feito", 1000),
+});
+
+/** Corrige o texto de um encaminhamento (só quem escreveu; o último envio também atualiza o texto do processo). */
+export async function editarEncaminhamento(_: ActionState, formData: FormData): Promise<ActionState> {
+  const g = await guard();
+  if ("denied" in g) return g.denied;
+  const parsed = editarEncSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrors(parsed.error);
+  const v = parsed.data;
+  if (!v.encaminhamento_id && !v.caso_id) return { error: "Encaminhamento inválido." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("editar_encaminhamento", { p_encaminhamento: v.encaminhamento_id ?? null, p_caso: v.caso_id ?? null, p_obs: v.observacao });
+  if (error) return ["22023", "42501"].includes(error.code ?? "") && error.message ? { error: error.message } : dbError(error);
+  revalidatePath("/administrativo/encaminhados");
+  revalidatePath("/administrativo/processos");
+  revalidatePath("/clientes/[id]", "page");
+  return { ok: true, message: "Texto do encaminhamento atualizado." };
+}

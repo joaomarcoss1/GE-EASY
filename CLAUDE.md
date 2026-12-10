@@ -124,6 +124,9 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `pendencia_cumprida_em/_por` ou `exigencia_cumprida_em/_por` + `exigencia_situacao`, recusa se há ficha aberta do mesmo tipo e encaminha
   para análise ou habilitação via `encaminhar_caso`). "Concedido" → `concederCaso` → RPC `conceder_caso`: status `deferido` (rótulo
   "Concedido"), `concedido_em/_por`; `setor_do_status('deferido')` = `arquivo` (vai para o arquivamento).
+- Texto do encaminhamento editável só por quem escreveu: RPC `editar_encaminhamento(id | caso, texto)` (grava `caso_encaminhamentos.editado_em`;
+  o último envio também atualiza `cliente_casos.encaminhamento_obs`), botão `EditarEncaminhamentoButton` no histórico da ficha do cliente,
+  na lista de processos e em `/administrativo/encaminhados` (seção "Enviados por mim").
 - Inconsistências: `inconsistencias_processos()`/`inconsistencias_rotas()` (invoker), tela `/administrativo/inconsistencias`.
 - Planilhas: `src/lib/planilha` (exceljs, logo embutida, cabeçalho, data/autor). Exportações devolvem .xlsx (`?formato=csv` legado).
 - Rotas: `objetivo_tipo`, `cidades`, `corretores`, `participantes`; `rota_checklists` (saída/chegada, foto do painel, km,

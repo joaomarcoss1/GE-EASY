@@ -4,6 +4,7 @@ import { BadgeCheck, Gavel, Inbox, Send } from "lucide-react";
 import { date, dateTime, maskDocumento } from "@/lib/format";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
 import { ConcluirCasoButtons } from "@/components/processos/concluir-caso-buttons";
+import { EditarEncaminhamentoButton } from "@/components/processos/editar-encaminhamento-button";
 import { pessoasPorSetor } from "@/lib/setores";
 import { requireSession } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -48,6 +49,10 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
     can(profile, "clientes.write") ? pessoasPorSetor(empresa?.id) : Promise.resolve({}),
   ]);
   const recebidosTodos = (recebidosData ?? []) as unknown as { id: string; cliente_id: string; tipo: string; status: string; setor: string | null; protocolo_inss: string | null; situacao_atual: string | null; encaminhado_para: string | null; encaminhado_por: string | null; encaminhado_em: string; encaminhamento_obs: string | null; clientes: { nome: string; documento: string | null } }[];
+  // enviados por mim (o processo ainda está com o meu último envio): posso corrigir o texto
+  const { data: enviadosData } = await supabase.from("cliente_casos").select("id, cliente_id, tipo, status, setor, encaminhado_para, encaminhado_em, encaminhamento_obs, clientes!inner(nome)")
+    .eq("encaminhado_por", userId).not("encaminhado_em", "is", null).order("encaminhado_em", { ascending: false }).limit(50);
+  const enviados = (enviadosData ?? []) as unknown as { id: string; cliente_id: string; tipo: string; status: string; setor: string | null; encaminhado_para: string | null; encaminhado_em: string; encaminhamento_obs: string | null; clientes: { nome: string } }[];
   // quem é do Ajuizamento vê esses processos na fila própria (abaixo), não aqui
   const recebidos = ajuizador ? recebidosTodos.filter((c) => c.setor !== "ajuizamento") : recebidosTodos;
   // Fila de ajuizamento: todos os processos do setor (Para ajuizar primeiro), para quem é do departamento Ajuizamento
@@ -94,7 +99,7 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
                   <tr key={c.id}>
                     <td><Link href={`/clientes/${c.cliente_id}`} className="font-semibold hover:text-brand-600">{c.clientes.nome}</Link><div className="text-xs text-muted">{c.tipo}{c.clientes.documento ? ` · ${maskDocumento(c.clientes.documento)}` : ""}</div></td>
                     <td><StatusBadge options={CASO_STATUS} value={c.status} /><div className="mt-1 text-[11px] text-muted">{c.encaminhado_para === userId ? "para você" : "para o setor"}</div></td>
-                    <td className="max-w-sm whitespace-pre-line text-sm">{c.encaminhamento_obs ?? "—"}</td>
+                    <td className="max-w-sm text-sm"><span className="flex items-start gap-1"><span className="whitespace-pre-line">{c.encaminhamento_obs ?? "—"}</span>{c.encaminhado_por === userId && <EditarEncaminhamentoButton casoId={c.id} texto={c.encaminhamento_obs} />}</span></td>
                     <td className="whitespace-nowrap text-xs text-muted">{c.encaminhado_por ? nome(c.encaminhado_por) : "—"}<div>{dateTime(c.encaminhado_em)}</div></td>
                     <td>
                       <div className="flex items-center gap-1">
@@ -110,6 +115,26 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
           </div>
         )}
       </Card>
+      {enviados.length > 0 && (
+        <Card className="mb-6">
+          <CardHeader icon={<Send className="h-4 w-4" />} title={`Enviados por mim (${enviados.length})`} description="Seus últimos encaminhamentos que ainda estão com o processo. Use o lápis para corrigir o texto." />
+          <div className="overflow-x-auto">
+            <table className="table-base">
+              <thead><tr><th>Cliente</th><th>Status</th><th>O que precisa ser feito</th><th>Para</th></tr></thead>
+              <tbody>
+                {enviados.map((c) => (
+                  <tr key={c.id}>
+                    <td><Link href={`/clientes/${c.cliente_id}`} className="font-semibold hover:text-brand-600">{c.clientes.nome}</Link><div className="text-xs text-muted">{c.tipo}</div></td>
+                    <td><StatusBadge options={CASO_STATUS} value={c.status} /></td>
+                    <td className="max-w-md text-sm"><span className="flex items-start gap-1"><span className="whitespace-pre-line">{c.encaminhamento_obs ?? "—"}</span><EditarEncaminhamentoButton casoId={c.id} texto={c.encaminhamento_obs} /></span></td>
+                    <td className="whitespace-nowrap text-xs text-muted">{c.encaminhado_para ? nome(c.encaminhado_para) : "o setor"}<div>{dateTime(c.encaminhado_em)}</div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
       {ajuizador && (
         <Card className="mb-6">
           <CardHeader icon={<Gavel className="h-4 w-4" />} title={`Ajuizamento (${paraAjuizar} para ajuizar)`} description="Todos os processos encaminhados para ajuizar e os já judicializados. Depois de ajuizar, mude o status para “Judicializado”." />
@@ -123,7 +148,7 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
                       <td><Link href={`/clientes/${c.cliente_id}`} className="font-semibold hover:text-brand-600">{c.clientes.nome}</Link><div className="text-xs text-muted">{c.tipo}{c.clientes.documento ? ` · ${maskDocumento(c.clientes.documento)}` : ""}</div></td>
                       <td>{podeMudar ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={restritos} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
                         {c.encaminhado_para && <div className="mt-1 text-[11px] text-muted">para {c.encaminhado_para === userId ? "você" : nome(c.encaminhado_para)}</div>}</td>
-                      <td className="max-w-sm whitespace-pre-line text-sm">{c.encaminhamento_obs ?? "—"}</td>
+                      <td className="max-w-sm text-sm"><span className="flex items-start gap-1"><span className="whitespace-pre-line">{c.encaminhamento_obs ?? "—"}</span>{c.encaminhado_por === userId && <EditarEncaminhamentoButton casoId={c.id} texto={c.encaminhamento_obs} />}</span></td>
                       <td className="whitespace-nowrap text-xs text-muted">{c.encaminhado_por ? nome(c.encaminhado_por) : "—"}<div>{c.encaminhado_em ? dateTime(c.encaminhado_em) : date(c.updated_at)}</div></td>
                       <td>
                         <div className="flex items-center gap-1">

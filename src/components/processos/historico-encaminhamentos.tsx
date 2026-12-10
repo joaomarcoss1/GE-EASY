@@ -1,6 +1,7 @@
 import { ArrowRight, Send } from "lucide-react";
 import { CASO_STATUS, SETORES_PROCESSO } from "@/lib/constants";
 import { dateTime } from "@/lib/format";
+import { EditarEncaminhamentoButton } from "./editar-encaminhamento-button";
 
 export interface Encaminhamento {
   id: string;
@@ -13,13 +14,14 @@ export interface Encaminhamento {
   observacao: string | null;
   por: string | null;
   em: string;
+  editado_em?: string | null;
 }
 
 const setor = (v: string | null) => SETORES_PROCESSO.find((s) => s.value === v)?.label ?? "—";
 const status = (v: string | null) => CASO_STATUS.find((s) => s.value === v)?.label ?? "—";
 
 /** Último encaminhamento do processo em destaque e, abrindo, todo o caminho entre os setores. */
-export function HistoricoEncaminhamentos({ itens, nomes }: { itens: Encaminhamento[]; nomes: Record<string, string> }) {
+export function HistoricoEncaminhamentos({ itens, nomes, meuId }: { itens: Encaminhamento[]; nomes: Record<string, string>; meuId?: string }) {
   if (!itens.length) return null;
   const [ultimo, ...anteriores] = itens;
   const linha = (e: Encaminhamento) => (
@@ -29,7 +31,12 @@ export function HistoricoEncaminhamentos({ itens, nomes }: { itens: Encaminhamen
         {e.destinatario_id && <> · para {nomes[e.destinatario_id] ?? "—"}</>}
       </span>
       <span className="block text-muted">{e.por ? `por ${nomes[e.por] ?? "—"} · ` : ""}{dateTime(e.em)}</span>
-      {e.observacao && <span className="mt-0.5 block whitespace-pre-line">“{e.observacao}”</span>}
+      {(e.observacao || (meuId && e.por === meuId)) && (
+        <span className="mt-0.5 flex items-start gap-1">
+          <span className="whitespace-pre-line">{e.observacao ? `“${e.observacao}”` : <span className="text-muted">sem texto</span>}{e.editado_em && <span className="text-muted"> (editado)</span>}</span>
+          {meuId && e.por === meuId && <EditarEncaminhamentoButton encaminhamentoId={e.id} texto={e.observacao} />}
+        </span>
+      )}
     </>
   );
   return (
