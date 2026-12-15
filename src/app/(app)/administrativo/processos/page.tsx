@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { BarChart3, ClipboardList, Download, FolderSearch, List, MessageCircle } from "lucide-react";
+import { BarChart3, ClipboardList, Download, FileText, FolderSearch, List, MessageCircle } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac";
@@ -119,9 +119,14 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
         title="Processos dos clientes"
         description="Todos os processos (benefícios) da base, com a situação de cada um. Filtre por assessor, cidade, tipo e situação; veja os relatórios ou exporte."
         actions={can(profile, "clientes.exportar") && (
-          <LinkButton href={`/api/casos/exportar${qs(f)}`} variant="secondary" prefetch={false}>
-            <Download className="h-4 w-4" /> Exportar planilha
-          </LinkButton>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton href={`/api/casos/exportar${qs(f)}`} variant="secondary" prefetch={false} title="Baixar a lista filtrada em planilha (Excel)">
+              <Download className="h-4 w-4" /> Baixar planilha
+            </LinkButton>
+            <LinkButton href={`/api/casos/exportar${qs(f, { formato: "pdf" })}`} variant="secondary" prefetch={false} title="Baixar a lista filtrada em PDF">
+              <FileText className="h-4 w-4" /> Baixar PDF
+            </LinkButton>
+          </div>
         )}
       />
 

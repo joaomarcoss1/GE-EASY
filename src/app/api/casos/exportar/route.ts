@@ -4,11 +4,12 @@ import { protegerApi } from "@/lib/api-auth";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/rbac";
 import { CASO_PENDENCIAS, CASO_STATUS } from "@/lib/constants";
-import { maskDocumento, maskPhone, todayISO } from "@/lib/format";
+import { date as dataBR, maskDocumento, maskPhone, todayISO } from "@/lib/format";
 import { csvResponse, toCsv } from "@/lib/csv";
 import { aplicarFiltros, lerFiltros, SELECT_CASOS } from "@/lib/casos";
 import { registrarAcesso } from "@/lib/actions/utils";
 import { aba, gerarPlanilha, paraData, respostaPlanilha, type Coluna } from "@/lib/planilha";
+import { gerarPdfTabela, type ColunaPdf } from "@/lib/pdf/tabela";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -48,7 +49,28 @@ const COLUNAS: Coluna<Linha>[] = [
   { titulo: "Observações", valor: (r) => texto(r.observacoes), largura: 48 },
 ];
 
-/** Exporta os processos dos clientes (planilha .xlsx com resumo; ?formato=csv mantém o CSV) com os filtros da tela. */
+const d = (v: unknown) => (v ? dataBR(String(v)) : "");
+const sn = (v: unknown) => (v === true ? "Sim" : v === false ? "Não" : "");
+
+/** Colunas do PDF (as principais; a planilha traz todas). */
+const COLUNAS_PDF: ColunaPdf<Linha>[] = [
+  { titulo: "#", peso: 22, valor: (_, i) => String(i + 1) },
+  { titulo: "Cliente", peso: 130, valor: (r) => r.clientes.nome, negrito: true },
+  { titulo: "CPF", peso: 64, valor: (r) => (r.clientes.documento ? maskDocumento(r.clientes.documento) : "") },
+  { titulo: "Telefone", peso: 62, valor: (r) => maskPhone(r.clientes.whatsapp || r.clientes.telefone) },
+  { titulo: "Tipo de ação", peso: 66, valor: (r) => texto(r.tipo) },
+  { titulo: "Status", peso: 58, valor: (r) => rot(CASO_STATUS, r.status) },
+  { titulo: "Estado atual", peso: 120, valor: (r) => texto(r.situacao_atual) },
+  { titulo: "Protocolo INSS", peso: 64, valor: (r) => texto(r.protocolo_inss) },
+  { titulo: "Assessor", peso: 66, valor: (r) => nomeAssessor(r) || texto(r.corretor) },
+  { titulo: "Cidade", peso: 70, valor: (r) => [texto(r.cidade), texto(r.uf)].filter(Boolean).join("/") },
+  { titulo: "Recebido em", peso: 44, valor: (r) => d(r.recebido_em) },
+  { titulo: "Habilitado em", peso: 44, valor: (r) => d(r.habilitado_em) },
+  { titulo: "Prazo", peso: 44, valor: (r) => d(r.status === "exigencia" ? r.exigencia_prazo : r.prazo_em) },
+  { titulo: "Contrato / procuração", peso: 46, valor: (r) => [sn(r.contrato_assinado), sn(r.procuracao_assinada)].filter(Boolean).join(" / ") },
+];
+
+/** Exporta os processos dos clientes com os filtros da tela: planilha .xlsx com resumo, ?formato=pdf (PDF) ou ?formato=csv (legado). */
 export async function GET(req: NextRequest) {
   const session = await getSession();
   const bloqueio = await protegerApi(session);
@@ -69,14 +91,6 @@ export async function GET(req: NextRequest) {
   }
   await registrarAcesso("EXPORTACAO", "cliente_casos", null, { linhas: linhas.length, filtros: f });
 
-  if (sp.formato === "csv") {
-    const csv = toCsv(COLUNAS.map((c) => c.titulo), linhas.map((r) => COLUNAS.map((c) => {
-      const v = c.valor(r);
-      return v instanceof Date ? v.toISOString().slice(0, 10).split("-").reverse().join("/") : typeof v === "boolean" ? (v ? "Sim" : "Não") : (v ?? "");
-    })));
-    return csvResponse(`processos-clientes-${todayISO()}.csv`, csv);
-  }
-
   const filtros = [
     f.q && `Busca: ${f.q}`,
     f.status && `Status: ${rot(CASO_STATUS, f.status)}`,
@@ -90,18 +104,41 @@ export async function GET(req: NextRequest) {
     f.assinaturas && `Assinaturas: ${f.assinaturas}`,
   ].filter(Boolean) as string[];
   const porStatus = CASO_STATUS.map((s) => ({ rotulo: `Status: ${s.label}`, valor: linhas.filter((l) => l.status === s.value).length })).filter((x) => x.valor > 0);
+  const resumo = [
+    { rotulo: "Total de processos", valor: linhas.length },
+    { rotulo: "Clientes", valor: new Set(linhas.map((l) => l.cliente_id)).size },
+    ...porStatus,
+    { rotulo: "Habilitados sem protocolo do INSS", valor: linhas.filter((l) => l.status === "habilitado" && !l.protocolo_inss).length },
+    { rotulo: "Sem contrato ou procuração assinados", valor: linhas.filter((l) => l.assinaturas === "faltando").length },
+  ];
+  const empresa = session.empresa?.nome ?? "";
+  const usuario = session.profile.full_name || session.profile.email;
+
+  if (sp.formato === "pdf") {
+    const pdf = await gerarPdfTabela({
+      titulo: "Processos dos clientes", empresa, geradoPor: usuario, filtros,
+      resumo: resumo.filter((r) => r.valor > 0 || r.rotulo === "Total de processos").map((r) => ({ ...r, rotulo: r.rotulo.replace(/^Status: /, "") })),
+      colunas: COLUNAS_PDF, linhas,
+    });
+    return new NextResponse(new Uint8Array(pdf), {
+      headers: { "Content-Type": "application/pdf", "Content-Disposition": `attachment; filename="processos-clientes-${todayISO()}.pdf"`, "Cache-Control": "no-store" },
+    });
+  }
+
+  if (sp.formato === "csv") {
+    const csv = toCsv(COLUNAS.map((c) => c.titulo), linhas.map((r) => COLUNAS.map((c) => {
+      const v = c.valor(r);
+      return v instanceof Date ? v.toISOString().slice(0, 10).split("-").reverse().join("/") : typeof v === "boolean" ? (v ? "Sim" : "Não") : (v ?? "");
+    })));
+    return csvResponse(`processos-clientes-${todayISO()}.csv`, csv);
+  }
+
   const buf = await gerarPlanilha({
     titulo: "Processos dos clientes",
-    empresa: session.empresa?.nome ?? "",
-    usuario: session.profile.full_name || session.profile.email,
+    empresa,
+    usuario,
     filtros,
-    resumo: [
-      { rotulo: "Total de processos", valor: linhas.length },
-      { rotulo: "Clientes", valor: new Set(linhas.map((l) => l.cliente_id)).size },
-      ...porStatus,
-      { rotulo: "Habilitados sem protocolo do INSS", valor: linhas.filter((l) => l.status === "habilitado" && !l.protocolo_inss).length },
-      { rotulo: "Sem contrato ou procuração assinados", valor: linhas.filter((l) => l.assinaturas === "faltando").length },
-    ],
+    resumo,
     abas: [aba("Processos", COLUNAS, linhas)],
   });
   return respostaPlanilha(buf, "processos-clientes");
