@@ -59,14 +59,14 @@ export function filtrosNome(q: string) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- construtor de consulta do supabase-js (tipagem genérica)
-export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: any; not: any; ilike: any }>(query: Q, f: FiltrosCasos): Q {
+export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: any; not: any; ilike: any }>(query: Q, f: FiltrosCasos, periodo: string | null = null): Q {
   let q = query.is("clientes.excluido_em", null) as Q;
   if (f.status) q = q.eq("status", f.status);
   if (f.tipo) q = q.eq("tipo", f.tipo);
   if (f.corretor) q = f.principal ? q.eq("corretor_principal", f.corretor) : q.contains("corretores", [f.corretor]);
   if (f.cidade) q = q.eq("cidade_chave", semAcento(f.cidade));
-  if (f.ano) q = q.eq("ano", f.ano);
-  if (f.mes) q = q.eq("mes_recebimento", f.mes);
+  if (periodo) q = q.or(periodo);
+  else if (f.ano) q = q.eq("ano", f.ano);
   if (f.pendencia) q = q.eq("pendencia", f.pendencia);
   if (f.habilitado !== null) q = f.habilitado ? q.not("habilitado_em", "is", null) : q.is("habilitado_em", null);
   if (f.exigencia) q = f.exigencia === "nenhuma" ? q.is("exigencia_estado", null) : q.eq("exigencia_estado", f.exigencia);
@@ -82,7 +82,6 @@ export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: 
 /** Parâmetros da função de resumo (mesmos filtros). */
 export const argsResumo = (f: FiltrosCasos) => ({
   p_status: f.status, p_tipo: f.tipo, p_corretor: f.corretor, p_principal: f.principal, p_cidade: f.cidade, p_ano: f.ano,
-  ...(f.mes ? { p_mes: f.mes } : {}),
   p_pendencia: f.pendencia, p_busca: f.q || null, p_habilitado: f.habilitado, p_exigencia: f.exigencia, p_assinaturas: f.assinaturas,
 });
 

@@ -8,7 +8,8 @@ import { can } from "@/lib/rbac";
 import { pageRange } from "@/lib/data";
 import { CASO_PENDENCIAS, CASO_STATUS, CASO_STATUS_RESTRITOS, type Option } from "@/lib/constants";
 import { date, maskDocumento, num, whatsappLink } from "@/lib/format";
-import { aplicarFiltros, argsResumo, lerFiltros, MESES_RECEBIMENTO, qs, SELECT_CASOS, type FiltrosCasos, type LinhaResumo, type ResumoCasos } from "@/lib/casos";
+import { consultarResumo, periodoRecebimento } from "@/lib/casos-mes";
+import { aplicarFiltros, lerFiltros, MESES_RECEBIMENTO, qs, SELECT_CASOS, type FiltrosCasos, type LinhaResumo, type ResumoCasos } from "@/lib/casos";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge, StatusBadge, optionLabel } from "@/components/ui/badge";
@@ -83,15 +84,20 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
   const { page, size, from, to } = pageRange(sp.page, 50);
   const supabase = await createClient();
 
+  const periodo = await periodoRecebimento(supabase, f).catch(() => undefined);
+  if (periodo === undefined) return (
+    <div role="alert">Não foi possível consultar as datas de recebimento. <Link className="underline" href={qs(f, { mes: null }) || "/administrativo/processos"}>Remover filtro de mês</Link></div>
+  );
   const lista = aplicarFiltros(
-    supabase.from("cliente_casos").select(SELECT_CASOS, { count: "exact" }).order("recebido_em", { ascending: false, nullsFirst: false }).range(from, to),
-    f,
+    supabase.from("cliente_casos").select(SELECT_CASOS, { count: "exact" }).order("recebido_em", { ascending: false, nullsFirst: false }).order("id").range(from, to),
+    f, periodo,
   );
   const [{ data, count, error }, { data: resumoData }, { data: opcoesData }] = await Promise.all([
     aba === "lista" ? lista : Promise.resolve({ data: [], count: null, error: null }),
-    supabase.rpc("cliente_casos_resumo", argsResumo(f)),
+    consultarResumo(supabase, f, periodo),
     supabase.rpc("cliente_casos_opcoes"),
   ]);
+  const falhaResumo = !resumoData || !!error;
   const casos = (data ?? []) as unknown as Caso[];
   const vazio = { habilitados: 0, exigencia_aberta: 0, exigencia_cumprida: 0, sem_assinatura: 0, pericia_agendada: 0, arquivo_morto: 0 };
   const resumo = (resumoData ?? { total: 0, clientes: 0, por_status: {}, indicadores: vazio, por_tipo: [], por_corretor: [], por_cidade: [], por_ano: {}, por_pendencia: {}, sem_assinatura: 0 }) as ResumoCasos;
@@ -130,6 +136,9 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
         )}
       />
 
+      {falhaResumo ? (
+        <p role="alert" className="card mb-4 p-4">Não foi possível carregar {error ? "os processos" : "os indicadores"}. Tente novamente ou ajuste os filtros.</p>
+      ) : <>
       {/* situação: cartões clicáveis (filtram a lista) */}
       <div className="stagger mb-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {statusVisiveis.map((s) => {
@@ -160,6 +169,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
         ))}
       </div>
 
+      </>}
       <Card>
         <div className="flex flex-col flex-wrap gap-3 border-b border-line p-4 sm:flex-row sm:items-center">
           <Suspense>
@@ -193,14 +203,14 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
               </Link>
             ))}
           </div>
-          <p className="text-sm text-muted">
+          {!falhaResumo && <p className="text-sm text-muted">
             <b className="text-fg">{num(resumo.total)}</b> processo(s) de <b className="text-fg">{num(resumo.clientes)}</b> cliente(s)
             {resumo.sem_assinatura ? <> · <span className="text-amber-700 dark:text-amber-300">{num(resumo.sem_assinatura)} sem contrato/procuração assinados</span></> : null}
-          </p>
+          </p>}
         </div>
 
         {aba === "lista" ? (
-          error ? <EmptyState title="Não foi possível carregar" description={error.message} /> : casos.length === 0 ? (
+          error ? null : casos.length === 0 ? (
             <EmptyState icon={<FolderSearch className="h-6 w-6" />} title="Nenhum processo encontrado" description="Ajuste os filtros." />
           ) : (
             <div className="overflow-x-auto">
@@ -271,7 +281,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
             </div>
           )
         ) : (
-          <Relatorios resumo={resumo} f={f} statusVisiveis={statusVisiveis} />
+          !falhaResumo && <Relatorios resumo={resumo} f={f} statusVisiveis={statusVisiveis} />
         )}
         {aba === "lista" && <Suspense><Pagination page={page} pageSize={size} total={count ?? 0} /></Suspense>}
       </Card>
@@ -290,7 +300,7 @@ function Relatorios({ resumo, f, statusVisiveis }: { resumo: ResumoCasos; f: Fil
     <div className="space-y-6 p-4 sm:p-5">
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
-          <CardHeader title="Por ano da planilha" />
+          <CardHeader title={f.mes ? "Por ano de recebimento" : "Por ano da planilha"} />
           <div className="space-y-2 p-5">
             {Object.entries(resumo.por_ano).sort().map(([ano, n]) => <Barra key={ano} rotulo={ano} n={n} total={resumo.total} href={`/administrativo/processos${qs(f, { ano: ano === "—" ? null : ano, aba: null })}`} />)}
           </div>
