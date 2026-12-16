@@ -32,6 +32,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Carrega o ExcelJS no Node para manter opcional o cliente S3 do unzipper.
+  serverExternalPackages: ["exceljs"],
   poweredByHeader: false,
   reactStrictMode: true,
   // Mantém margem para o limite de 4,5 MB da Vercel. Documentos grandes usam upload direto ao Storage.

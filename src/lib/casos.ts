@@ -6,6 +6,11 @@ const searchTerm = (q: string | undefined) => (q ?? "").replace(/[%,()*\\]/g, " 
 /** Minúsculas e sem acento — mesma regra da função public.sem_acento do banco. */
 export const semAcento = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+export const MESES_RECEBIMENTO = [
+  "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+  "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+];
+
 /** Filtros da base de processos (lidos da URL; mesmos na tela, no relatório e na exportação). */
 export interface FiltrosCasos {
   q: string;
@@ -16,6 +21,7 @@ export interface FiltrosCasos {
   principal: boolean;
   cidade: string | null;
   ano: number | null;
+  mes: number | null;
   pendencia: string | null;
   habilitado: boolean | null;
   exigencia: "aberta" | "cumprida" | "nenhuma" | null;
@@ -34,6 +40,7 @@ export function lerFiltros(sp: Record<string, string | undefined>): FiltrosCasos
     principal: sp.papel === "principal",
     cidade: texto(sp.cidade),
     ano: Number.isInteger(ano) && ano > 2000 && ano < 2100 ? ano : null,
+    mes: /^(?:[1-9]|1[0-2])$/.test(sp.mes ?? "") ? Number(sp.mes) : null,
     pendencia: CASO_PENDENCIAS.some((p) => p.value === sp.pendencia) ? sp.pendencia! : null,
     habilitado: sp.habilitado === "sim" ? true : sp.habilitado === "nao" ? false : null,
     exigencia: sp.exigencia === "aberta" || sp.exigencia === "cumprida" || sp.exigencia === "nenhuma" ? sp.exigencia : null,
@@ -52,13 +59,14 @@ export function filtrosNome(q: string) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- construtor de consulta do supabase-js (tipagem genérica)
-export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: any; not: any; ilike: any }>(query: Q, f: FiltrosCasos): Q {
+export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: any; not: any; ilike: any }>(query: Q, f: FiltrosCasos, periodo: string | null = null): Q {
   let q = query.is("clientes.excluido_em", null) as Q;
   if (f.status) q = q.eq("status", f.status);
   if (f.tipo) q = q.eq("tipo", f.tipo);
   if (f.corretor) q = f.principal ? q.eq("corretor_principal", f.corretor) : q.contains("corretores", [f.corretor]);
   if (f.cidade) q = q.eq("cidade_chave", semAcento(f.cidade));
-  if (f.ano) q = q.eq("ano", f.ano);
+  if (periodo) q = q.or(periodo);
+  else if (f.ano) q = q.eq("ano", f.ano);
   if (f.pendencia) q = q.eq("pendencia", f.pendencia);
   if (f.habilitado !== null) q = f.habilitado ? q.not("habilitado_em", "is", null) : q.is("habilitado_em", null);
   if (f.exigencia) q = f.exigencia === "nenhuma" ? q.is("exigencia_estado", null) : q.eq("exigencia_estado", f.exigencia);
@@ -81,7 +89,7 @@ export const argsResumo = (f: FiltrosCasos) => ({
 export function qs(f: FiltrosCasos, extra: Record<string, string | number | null | undefined> = {}) {
   const p = new URLSearchParams();
   const base: Record<string, string | number | null> = {
-    q: f.q || null, status: f.status, tipo: f.tipo, corretor: f.corretor, papel: f.principal ? "principal" : null, cidade: f.cidade, ano: f.ano,
+    q: f.q || null, status: f.status, tipo: f.tipo, corretor: f.corretor, papel: f.principal ? "principal" : null, cidade: f.cidade, ano: f.ano, mes: f.mes,
     pendencia: f.pendencia, habilitado: f.habilitado === null ? null : f.habilitado ? "sim" : "nao", exigencia: f.exigencia, assinaturas: f.assinaturas,
   };
   for (const [k, v] of Object.entries({ ...base, ...extra })) if (v !== null && v !== undefined && v !== "") p.set(k, String(v));

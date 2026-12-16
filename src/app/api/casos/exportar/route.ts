@@ -6,7 +6,8 @@ import { can } from "@/lib/rbac";
 import { CASO_PENDENCIAS, CASO_STATUS } from "@/lib/constants";
 import { date as dataBR, maskDocumento, maskPhone, todayISO } from "@/lib/format";
 import { csvResponse, toCsv } from "@/lib/csv";
-import { aplicarFiltros, lerFiltros, SELECT_CASOS } from "@/lib/casos";
+import { periodoRecebimento } from "@/lib/casos-mes";
+import { aplicarFiltros, lerFiltros, MESES_RECEBIMENTO, SELECT_CASOS } from "@/lib/casos";
 import { registrarAcesso } from "@/lib/actions/utils";
 import { aba, gerarPlanilha, paraData, respostaPlanilha, type Coluna } from "@/lib/planilha";
 import { gerarPdfTabela, type ColunaPdf } from "@/lib/pdf/tabela";
@@ -82,9 +83,11 @@ export async function GET(req: NextRequest) {
   const supabase = await createClient();
   const { data: permitido } = await supabase.rpc("rate_limit", { p_acao: "exportar", p_max: 30, p_janela_seg: 3600 });
   if (permitido !== true) return NextResponse.json({ error: "Muitas exportações em pouco tempo. Aguarde alguns minutos." }, { status: 429 });
+  const periodo = await periodoRecebimento(supabase, f).catch(() => undefined);
+  if (periodo === undefined) return NextResponse.json({ error: "Não foi possível consultar as datas de recebimento." }, { status: 503 });
   const linhas: Linha[] = [];
   for (let i = 0; i < 20_000; i += 1000) {
-    const { data, error } = await aplicarFiltros(supabase.from("cliente_casos").select(SELECT_CASOS).order("recebido_em", { ascending: false, nullsFirst: false }).order("id").range(i, i + 999), f);
+    const { data, error } = await aplicarFiltros(supabase.from("cliente_casos").select(SELECT_CASOS).order("recebido_em", { ascending: false, nullsFirst: false }).order("id").range(i, i + 999), f, periodo);
     if (error) return NextResponse.json({ error: "Não foi possível exportar." }, { status: 400 });
     linhas.push(...((data ?? []) as unknown as Linha[]));
     if (!data || data.length < 1000) break;
@@ -98,6 +101,7 @@ export async function GET(req: NextRequest) {
     f.corretor && `Assessor/corretor: ${f.corretor}${f.principal ? " (principal)" : ""}`,
     f.cidade && `Cidade: ${f.cidade}`,
     f.ano && `Ano: ${f.ano}`,
+    f.mes && `Mês de recebimento: ${MESES_RECEBIMENTO[f.mes - 1]}`,
     f.pendencia && `Pendência: ${rot(CASO_PENDENCIAS, f.pendencia)}`,
     f.habilitado !== null && `Habilitação: ${f.habilitado ? "com data" : "sem data"}`,
     f.exigencia && `Exigência: ${f.exigencia}`,
