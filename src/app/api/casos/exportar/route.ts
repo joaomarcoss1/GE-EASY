@@ -6,7 +6,7 @@ import { can } from "@/lib/rbac";
 import { CASO_PENDENCIAS, CASO_STATUS } from "@/lib/constants";
 import { date as dataBR, maskDocumento, maskPhone, todayISO } from "@/lib/format";
 import { csvResponse, toCsv } from "@/lib/csv";
-import { aplicarFiltros, lerFiltros, SELECT_CASOS } from "@/lib/casos";
+import { aplicarFiltros, lerFiltros, MESES_RECEBIMENTO, SELECT_CASOS } from "@/lib/casos";
 import { registrarAcesso } from "@/lib/actions/utils";
 import { aba, gerarPlanilha, paraData, respostaPlanilha, type Coluna } from "@/lib/planilha";
 import { gerarPdfTabela, type ColunaPdf } from "@/lib/pdf/tabela";
@@ -98,6 +98,7 @@ export async function GET(req: NextRequest) {
     f.corretor && `Assessor/corretor: ${f.corretor}${f.principal ? " (principal)" : ""}`,
     f.cidade && `Cidade: ${f.cidade}`,
     f.ano && `Ano: ${f.ano}`,
+    f.mes && `Mês de recebimento: ${MESES_RECEBIMENTO[f.mes - 1]}`,
     f.pendencia && `Pendência: ${rot(CASO_PENDENCIAS, f.pendencia)}`,
     f.habilitado !== null && `Habilitação: ${f.habilitado ? "com data" : "sem data"}`,
     f.exigencia && `Exigência: ${f.exigencia}`,

@@ -8,7 +8,7 @@ import { can } from "@/lib/rbac";
 import { pageRange } from "@/lib/data";
 import { CASO_PENDENCIAS, CASO_STATUS, CASO_STATUS_RESTRITOS, type Option } from "@/lib/constants";
 import { date, maskDocumento, num, whatsappLink } from "@/lib/format";
-import { aplicarFiltros, argsResumo, lerFiltros, qs, SELECT_CASOS, type FiltrosCasos, type LinhaResumo, type ResumoCasos } from "@/lib/casos";
+import { aplicarFiltros, argsResumo, lerFiltros, MESES_RECEBIMENTO, qs, SELECT_CASOS, type FiltrosCasos, type LinhaResumo, type ResumoCasos } from "@/lib/casos";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge, StatusBadge, optionLabel } from "@/components/ui/badge";
@@ -98,7 +98,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
   const op = (opcoesData ?? { tipos: [], cidades: [], corretores: [], anos: [] }) as { tipos: string[]; cidades: string[]; corretores: { nome: string; n: number }[]; anos: number[] };
   const opcoes = (xs: (string | number)[]): Option[] => xs.map((x) => ({ value: String(x), label: String(x) }));
   const consultores: Option[] = op.corretores.map((c) => ({ value: c.nome, label: `${c.nome} (${c.n})` }));
-  const filtrando = !!(f.q || f.status || f.tipo || f.corretor || f.cidade || f.ano || f.pendencia || f.habilitado !== null || f.exigencia || f.assinaturas);
+  const filtrando = !!(f.q || f.status || f.tipo || f.corretor || f.cidade || f.ano || f.mes || f.pendencia || f.habilitado !== null || f.exigencia || f.assinaturas);
   const ind = resumo.indicadores ?? vazio;
   const podeRestritos = can(profile, "processos.status_restritos");
   const podeEditar = can(profile, "clientes.write");
@@ -170,6 +170,10 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
             <FilterSelect param="papel" options={[{ value: "principal", label: "Só como assessor principal" }]} allLabel="Assessor principal ou parceiro" />
             <FilterSelect param="cidade" options={opcoes(op.cidades)} allLabel="Todas as cidades" />
             <FilterSelect param="ano" options={opcoes(op.anos)} allLabel="Todos os anos" />
+            <label className="flex flex-wrap items-center gap-2 text-sm">
+              Mês de recebimento
+              <FilterSelect param="mes" options={MESES_RECEBIMENTO.map((label, i) => ({ value: String(i + 1), label }))} allLabel="Todos os meses" />
+            </label>
             <FilterSelect param="pendencia" options={CASO_PENDENCIAS} allLabel="Qualquer pendência" />
             <FilterSelect param="habilitado" options={[{ value: "sim", label: "Com data de habilitação" }, { value: "nao", label: "Sem data de habilitação" }]} allLabel="Habilitação" />
             <FilterSelect param="exigencia" options={[{ value: "aberta", label: "Exigência em aberto" }, { value: "cumprida", label: "Exigência cumprida" }, { value: "nenhuma", label: "Sem exigência" }]} allLabel="Exigência" />
