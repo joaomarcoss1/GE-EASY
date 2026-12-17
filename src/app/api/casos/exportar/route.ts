@@ -55,18 +55,18 @@ const sn = (v: unknown) => (v === true ? "Sim" : v === false ? "Não" : "");
 /** Colunas do PDF (as principais; a planilha traz todas). */
 const COLUNAS_PDF: ColunaPdf<Linha>[] = [
   { titulo: "#", peso: 22, valor: (_, i) => String(i + 1) },
-  { titulo: "Cliente", peso: 130, valor: (r) => r.clientes.nome, negrito: true },
-  { titulo: "CPF", peso: 64, valor: (r) => (r.clientes.documento ? maskDocumento(r.clientes.documento) : "") },
-  { titulo: "Telefone", peso: 62, valor: (r) => maskPhone(r.clientes.whatsapp || r.clientes.telefone) },
+  { titulo: "Cliente", peso: 120, valor: (r) => r.clientes.nome, negrito: true },
+  { titulo: "CPF", peso: 72, valor: (r) => (r.clientes.documento ? maskDocumento(r.clientes.documento) : "") },
+  { titulo: "Telefone", peso: 70, valor: (r) => maskPhone(r.clientes.whatsapp || r.clientes.telefone) },
   { titulo: "Tipo de ação", peso: 66, valor: (r) => texto(r.tipo) },
   { titulo: "Status", peso: 58, valor: (r) => rot(CASO_STATUS, r.status) },
-  { titulo: "Estado atual", peso: 120, valor: (r) => texto(r.situacao_atual) },
-  { titulo: "Protocolo INSS", peso: 64, valor: (r) => texto(r.protocolo_inss) },
+  { titulo: "Estado atual", peso: 86, valor: (r) => texto(r.situacao_atual) },
+  { titulo: "Protocolo INSS", peso: 72, valor: (r) => texto(r.protocolo_inss) },
   { titulo: "Assessor", peso: 66, valor: (r) => nomeAssessor(r) || texto(r.corretor) },
   { titulo: "Cidade", peso: 70, valor: (r) => [texto(r.cidade), texto(r.uf)].filter(Boolean).join("/") },
-  { titulo: "Recebido em", peso: 44, valor: (r) => d(r.recebido_em) },
-  { titulo: "Habilitado em", peso: 44, valor: (r) => d(r.habilitado_em) },
-  { titulo: "Prazo", peso: 44, valor: (r) => d(r.status === "exigencia" ? r.exigencia_prazo : r.prazo_em) },
+  { titulo: "Recebido em", peso: 50, valor: (r) => d(r.recebido_em) },
+  { titulo: "Habilitado em", peso: 50, valor: (r) => d(r.habilitado_em) },
+  { titulo: "Prazo", peso: 50, valor: (r) => d(r.status === "exigencia" ? r.exigencia_prazo : r.prazo_em) },
   { titulo: "Contrato / procuração", peso: 46, valor: (r) => [sn(r.contrato_assinado), sn(r.procuracao_assinada)].filter(Boolean).join(" / ") },
 ];
 
