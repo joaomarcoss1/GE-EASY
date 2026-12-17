@@ -89,7 +89,8 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
   );
   const [{ data, count, error }, { data: resumoData }, { data: opcoesData }] = await Promise.all([
     aba === "lista" ? lista : Promise.resolve({ data: [], count: null, error: null }),
-    supabase.rpc("cliente_casos_resumo", argsResumo(f)),
+    // sem a migração do filtro por mês, refaz o resumo sem ele (a lista continua filtrada)
+    supabase.rpc("cliente_casos_resumo", argsResumo(f)).then((r) => (r.error && f.mes ? supabase.rpc("cliente_casos_resumo", argsResumo({ ...f, mes: null })) : r)),
     supabase.rpc("cliente_casos_opcoes"),
   ]);
   const casos = (data ?? []) as unknown as Caso[];

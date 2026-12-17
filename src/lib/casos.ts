@@ -83,6 +83,7 @@ export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: 
 export const argsResumo = (f: FiltrosCasos) => ({
   p_status: f.status, p_tipo: f.tipo, p_corretor: f.corretor, p_principal: f.principal, p_cidade: f.cidade, p_ano: f.ano,
   p_pendencia: f.pendencia, p_busca: f.q || null, p_habilitado: f.habilitado, p_exigencia: f.exigencia, p_assinaturas: f.assinaturas,
+  ...(f.mes ? { p_mes: f.mes } : {}),
 });
 
 /** Monta a query string com os filtros atuais e alterações. */
