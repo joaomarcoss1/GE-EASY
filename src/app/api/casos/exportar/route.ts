@@ -102,6 +102,7 @@ export async function GET(req: NextRequest) {
     f.habilitado !== null && `Habilitação: ${f.habilitado ? "com data" : "sem data"}`,
     f.exigencia && `Exigência: ${f.exigencia}`,
     f.assinaturas && `Assinaturas: ${f.assinaturas}`,
+    f.mes && `Mês de entrada: ${f.mes.split("-").reverse().join("/")}`,
   ].filter(Boolean) as string[];
   const porStatus = CASO_STATUS.map((s) => ({ rotulo: `Status: ${s.label}`, valor: linhas.filter((l) => l.status === s.value).length })).filter((x) => x.valor > 0);
   const resumo = [

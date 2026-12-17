@@ -20,6 +20,8 @@ export interface FiltrosCasos {
   habilitado: boolean | null;
   exigencia: "aberta" | "cumprida" | "nenhuma" | null;
   assinaturas: "completas" | "faltando" | null;
+  /** mês de entrada no escritório (recebido_em), "AAAA-MM" */
+  mes: string | null;
 }
 
 const texto = (v: string | undefined) => (v ?? "").trim().slice(0, 80) || null;
@@ -38,6 +40,7 @@ export function lerFiltros(sp: Record<string, string | undefined>): FiltrosCasos
     habilitado: sp.habilitado === "sim" ? true : sp.habilitado === "nao" ? false : null,
     exigencia: sp.exigencia === "aberta" || sp.exigencia === "cumprida" || sp.exigencia === "nenhuma" ? sp.exigencia : null,
     assinaturas: sp.assinaturas === "completas" || sp.assinaturas === "faltando" ? sp.assinaturas : null,
+    mes: /^20\d{2}-(0[1-9]|1[0-2])$/.test(sp.mes ?? "") ? sp.mes! : null,
   };
 }
 
@@ -52,7 +55,7 @@ export function filtrosNome(q: string) {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- construtor de consulta do supabase-js (tipagem genérica)
-export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: any; not: any; ilike: any }>(query: Q, f: FiltrosCasos): Q {
+export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: any; not: any; ilike: any; gte: any; lt: any }>(query: Q, f: FiltrosCasos): Q {
   let q = query.is("clientes.excluido_em", null) as Q;
   if (f.status) q = q.eq("status", f.status);
   if (f.tipo) q = q.eq("tipo", f.tipo);
@@ -63,6 +66,11 @@ export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: 
   if (f.habilitado !== null) q = f.habilitado ? q.not("habilitado_em", "is", null) : q.is("habilitado_em", null);
   if (f.exigencia) q = f.exigencia === "nenhuma" ? q.is("exigencia_estado", null) : q.eq("exigencia_estado", f.exigencia);
   if (f.assinaturas) q = q.eq("assinaturas", f.assinaturas);
+  if (f.mes) {
+    const [a, m] = f.mes.split("-").map(Number);
+    const fim = m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, "0")}-01`;
+    q = q.gte("recebido_em", `${f.mes}-01`).lt("recebido_em", fim);
+  }
   if (f.q) {
     const { dig, palavras } = filtrosNome(f.q);
     if (dig && !palavras.length) q = q.ilike("clientes.documento", `%${dig}%`);
@@ -82,7 +90,7 @@ export function qs(f: FiltrosCasos, extra: Record<string, string | number | null
   const p = new URLSearchParams();
   const base: Record<string, string | number | null> = {
     q: f.q || null, status: f.status, tipo: f.tipo, corretor: f.corretor, papel: f.principal ? "principal" : null, cidade: f.cidade, ano: f.ano,
-    pendencia: f.pendencia, habilitado: f.habilitado === null ? null : f.habilitado ? "sim" : "nao", exigencia: f.exigencia, assinaturas: f.assinaturas,
+    pendencia: f.pendencia, habilitado: f.habilitado === null ? null : f.habilitado ? "sim" : "nao", exigencia: f.exigencia, assinaturas: f.assinaturas, mes: f.mes,
   };
   for (const [k, v] of Object.entries({ ...base, ...extra })) if (v !== null && v !== undefined && v !== "") p.set(k, String(v));
   const s = p.toString();
@@ -106,4 +114,14 @@ export interface ResumoCasos {
   por_ano: Record<string, number>;
   por_pendencia: Record<string, number>;
   sem_assinatura: number;
+}
+
+/** Últimos `n` meses ("AAAA-MM") para o filtro por mês de entrada. */
+export function opcoesMes(n = 24, hoje = new Date()) {
+  const nomes = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  return Array.from({ length: n }, (_, i) => {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const v = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    return { value: v, label: `${nomes[d.getMonth()]}/${d.getFullYear()}` };
+  });
 }
