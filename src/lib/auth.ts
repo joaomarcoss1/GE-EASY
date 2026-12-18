@@ -42,12 +42,15 @@ export const getSession = cache(async (): Promise<Session | null> => {
   const { data: auth } = await supabase.auth.getClaims();
   const user = auth?.claims?.sub ? { id: auth.claims.sub, email: auth.claims.email as string | undefined, trocarSenha: !!auth.claims.app_metadata?.trocar_senha } : null;
   if (!user) return null;
-  const [{ data: profile }, { data: ctx }, cookieStore] = await Promise.all([
+  const [{ data: profile, error: erroPerfil }, { data: ctx, error: erroCtx }, cookieStore] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).single<Profile>(),
     supabase.rpc("contexto_sessao"),
     cookies(),
     getPoliticaSeguranca(), // já carrega a política (memoizada) junto, em vez de depois
   ]);
+  // Banco/API fora do ar: falha com erro (tela de erro), em vez de tratar como "não logado" — isso mandaria
+  // para /login, que (com o JWT válido) devolve para dentro, num laço de redirecionamentos.
+  if ((erroPerfil && erroPerfil.code !== "PGRST116") || erroCtx) throw new Error("SERVICO_INDISPONIVEL");
   if (!profile) return null;
   const c = (ctx ?? null) as ContextoSessao | null;
   const empresa = c?.empresa ?? null;
