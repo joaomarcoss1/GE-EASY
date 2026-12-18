@@ -16,3 +16,13 @@ describe("busca de processos", () => {
     expect(qs(f)).toContain("habilitado=sim");
   });
 });
+
+describe("filtro habilitados no mês", () => {
+  it("lê e devolve o mês no parâmetro habilitado", () => {
+    const f = lerFiltros({ habilitado: "2026-12" });
+    expect(f.habilitado).toBe(true);
+    expect(f.habMes).toBe("2026-12");
+    expect(qs(f)).toBe("?habilitado=2026-12");
+    expect(lerFiltros({ habilitado: "sim" }).habMes).toBeNull();
+  });
+});

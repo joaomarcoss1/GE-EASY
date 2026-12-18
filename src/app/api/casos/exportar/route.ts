@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
     f.cidade && `Cidade: ${f.cidade}`,
     f.ano && `Ano: ${f.ano}`,
     f.pendencia && `Pendência: ${rot(CASO_PENDENCIAS, f.pendencia)}`,
-    f.habilitado !== null && `Habilitação: ${f.habilitado ? "com data" : "sem data"}`,
+    f.habilitado !== null && (f.habMes ? `Habilitados em ${f.habMes.split("-").reverse().join("/")}` : `Habilitação: ${f.habilitado ? "com data" : "sem data"}`),
     f.exigencia && `Exigência: ${f.exigencia}`,
     f.assinaturas && `Assinaturas: ${f.assinaturas}`,
     f.mes && `Mês de entrada: ${f.mes.split("-").reverse().join("/")}`,

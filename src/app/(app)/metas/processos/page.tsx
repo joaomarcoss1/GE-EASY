@@ -88,8 +88,7 @@ export default async function MetasProcessosPage({ searchParams }: { searchParam
           <div className="flex flex-wrap items-center gap-2">
             <Link href={`/metas/processos?ref=${addDays(`${mesRef}-01`, -1)}`} className={navBtn} aria-label="Mês anterior"><ChevronLeft className="h-4 w-4" /> Mês anterior</Link>
             {ref !== hoje && <Link href="/metas/processos" className={navBtn}>Hoje <ChevronRight className="h-4 w-4" /></Link>}
-            {verEquipe && <LinkButton href="/relatorios/equipe" variant="secondary" size="sm">Relatório da equipe</LinkButton>}
-            {verEquipe && <LinkButton href="/relatorios/assessores" variant="secondary" size="sm">Relatório por assessor</LinkButton>}
+            {verEquipe && <LinkButton href="/relatorios/equipe" variant="secondary" size="sm">Relatórios</LinkButton>}
             {manage && <FormDrawerButton action={salvarMetaProcesso} fields={fields} values={{ alvo: "assessor", periodicidade: "mensal", indicador: "processos_novos" }} title="Nova meta" label="Nova meta" variant="accent" width="max-w-lg" />}
           </div>
         }

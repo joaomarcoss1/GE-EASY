@@ -187,7 +187,7 @@ export function ResumoDiaForm({ inicial, clientes, clientesExigencia, clientesPe
           {enviadoEm ? <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"><CheckCircle2 className="h-4 w-4" /> Enviado. Você pode corrigir até amanhã.</span> : `${v.processos_novos} novo(s) · ${v.processos_trabalhados} trabalhado(s) · ${total} ligação(ões)`}
         </p>
         <button type="button" disabled={pending} onClick={enviar} className="inline-flex items-center gap-2 rounded-xl bg-brand-700 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-800 disabled:opacity-60">
-          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {enviadoEm ? "Atualizar resumo" : "Enviar resumo"}
+          {pending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />} {enviadoEm ? "Atualizar resumo" : "Finalizar resumo do dia"}
         </button>
       </div>
     </div>

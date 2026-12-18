@@ -8,6 +8,7 @@ import { CASO_PENDENCIAS, CASO_STATUS } from "@/lib/constants";
 import { date, maskDocumento, num, todayISO } from "@/lib/format";
 import { carregarRelatorio, lerFiltroRelatorio, type CasoRelatorio } from "@/lib/relatorio-assessor";
 import { PageHeader } from "@/components/ui/page-header";
+import { RelatoriosAbas } from "@/components/relatorios/relatorios-abas";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge, StatusBadge, optionLabel } from "@/components/ui/badge";
@@ -47,15 +48,15 @@ export default async function RelatorioAssessoresPage({ searchParams }: { search
     <>
       <PageHeader
         eyebrow="Relatórios"
-        title="Relatório por assessor"
+        title="Relatórios"
         description={`${titulo} · processos recebidos de ${date(f.de)} a ${date(f.ate)}`}
         actions={
           <>
-            {can(profile, "metas.ver_equipe") && <LinkButton href="/relatorios/equipe" variant="secondary">Relatório da equipe</LinkButton>}
             {can(profile, "clientes.exportar") && <LinkButton href={`/api/relatorios/assessores?${qs}`} variant="secondary" prefetch={false}><Download className="h-4 w-4" /> Exportar planilha</LinkButton>}
           </>
         }
       />
+      <RelatoriosAbas ativa="processos" profile={profile} />
       <Card className="mb-6">
         <form className="flex flex-col flex-wrap gap-3 p-4 sm:flex-row sm:items-end" method="get">
           <label className="block min-w-[220px] flex-1 text-sm"><span className="label">Assessor / consultor</span>

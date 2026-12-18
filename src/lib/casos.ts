@@ -22,7 +22,17 @@ export interface FiltrosCasos {
   assinaturas: "completas" | "faltando" | null;
   /** mês de entrada no escritório (recebido_em), "AAAA-MM" */
   mes: string | null;
+  /** habilitados no mês (habilitado_em), "AAAA-MM" — vem no mesmo parâmetro "habilitado" */
+  habMes: string | null;
 }
+
+const MES_RE = /^20\d{2}-(0[1-9]|1[0-2])$/;
+
+/** "AAAA-MM" → [primeiro dia do mês, primeiro dia do mês seguinte) */
+const intervaloMes = (mes: string) => {
+  const [a, m] = mes.split("-").map(Number);
+  return [`${mes}-01`, m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, "0")}-01`] as const;
+};
 
 const texto = (v: string | undefined) => (v ?? "").trim().slice(0, 80) || null;
 
@@ -37,10 +47,11 @@ export function lerFiltros(sp: Record<string, string | undefined>): FiltrosCasos
     cidade: texto(sp.cidade),
     ano: Number.isInteger(ano) && ano > 2000 && ano < 2100 ? ano : null,
     pendencia: CASO_PENDENCIAS.some((p) => p.value === sp.pendencia) ? sp.pendencia! : null,
-    habilitado: sp.habilitado === "sim" ? true : sp.habilitado === "nao" ? false : null,
+    habilitado: sp.habilitado === "sim" || MES_RE.test(sp.habilitado ?? "") ? true : sp.habilitado === "nao" ? false : null,
     exigencia: sp.exigencia === "aberta" || sp.exigencia === "cumprida" || sp.exigencia === "nenhuma" ? sp.exigencia : null,
     assinaturas: sp.assinaturas === "completas" || sp.assinaturas === "faltando" ? sp.assinaturas : null,
-    mes: /^20\d{2}-(0[1-9]|1[0-2])$/.test(sp.mes ?? "") ? sp.mes! : null,
+    mes: MES_RE.test(sp.mes ?? "") ? sp.mes! : null,
+    habMes: MES_RE.test(sp.habilitado ?? "") ? sp.habilitado! : null,
   };
 }
 
@@ -67,9 +78,12 @@ export function aplicarFiltros<Q extends { eq: any; contains: any; is: any; or: 
   if (f.exigencia) q = f.exigencia === "nenhuma" ? q.is("exigencia_estado", null) : q.eq("exigencia_estado", f.exigencia);
   if (f.assinaturas) q = q.eq("assinaturas", f.assinaturas);
   if (f.mes) {
-    const [a, m] = f.mes.split("-").map(Number);
-    const fim = m === 12 ? `${a + 1}-01-01` : `${a}-${String(m + 1).padStart(2, "0")}-01`;
-    q = q.gte("recebido_em", `${f.mes}-01`).lt("recebido_em", fim);
+    const [ini, fim] = intervaloMes(f.mes);
+    q = q.gte("recebido_em", ini).lt("recebido_em", fim);
+  }
+  if (f.habMes) {
+    const [ini, fim] = intervaloMes(f.habMes);
+    q = q.gte("habilitado_em", ini).lt("habilitado_em", fim);
   }
   if (f.q) {
     const { dig, palavras } = filtrosNome(f.q);
@@ -84,6 +98,7 @@ export const argsResumo = (f: FiltrosCasos) => ({
   p_status: f.status, p_tipo: f.tipo, p_corretor: f.corretor, p_principal: f.principal, p_cidade: f.cidade, p_ano: f.ano,
   p_pendencia: f.pendencia, p_busca: f.q || null, p_habilitado: f.habilitado, p_exigencia: f.exigencia, p_assinaturas: f.assinaturas,
   ...(f.mes ? { p_mes: f.mes } : {}),
+  ...(f.habMes ? { p_hab_mes: f.habMes } : {}),
 });
 
 /** Monta a query string com os filtros atuais e alterações. */
@@ -91,7 +106,7 @@ export function qs(f: FiltrosCasos, extra: Record<string, string | number | null
   const p = new URLSearchParams();
   const base: Record<string, string | number | null> = {
     q: f.q || null, status: f.status, tipo: f.tipo, corretor: f.corretor, papel: f.principal ? "principal" : null, cidade: f.cidade, ano: f.ano,
-    pendencia: f.pendencia, habilitado: f.habilitado === null ? null : f.habilitado ? "sim" : "nao", exigencia: f.exigencia, assinaturas: f.assinaturas, mes: f.mes,
+    pendencia: f.pendencia, habilitado: f.habMes ?? (f.habilitado === null ? null : f.habilitado ? "sim" : "nao"), exigencia: f.exigencia, assinaturas: f.assinaturas, mes: f.mes,
   };
   for (const [k, v] of Object.entries({ ...base, ...extra })) if (v !== null && v !== undefined && v !== "") p.set(k, String(v));
   const s = p.toString();

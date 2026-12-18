@@ -61,7 +61,7 @@ export default async function AdministrativoPage() {
         description={`Processos dos clientes, filas dos setores e o andamento da equipe · ${monthLong(currentMonth())}`}
         actions={
           <>
-            {verEquipe && <LinkButton href="/relatorios/equipe" variant="secondary"><FileBarChart className="h-4 w-4" />Relatório da equipe</LinkButton>}
+            {verEquipe && <LinkButton href="/relatorios/equipe" variant="secondary"><FileBarChart className="h-4 w-4" />Relatórios</LinkButton>}
             <LinkButton href="/administrativo/base" variant="secondary"><Database className="h-4 w-4" />Base de clientes</LinkButton>
             {can(profile, "documentacao.analisar") && <LinkButton href="/administrativo/documentacao" variant="accent"><FileCheck2 className="h-4 w-4" />Central de documentação</LinkButton>}
           </>

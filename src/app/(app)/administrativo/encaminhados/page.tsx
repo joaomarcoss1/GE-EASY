@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BadgeCheck, Gavel, Inbox, Send } from "lucide-react";
-import { date, dateTime, maskDocumento } from "@/lib/format";
+import { date, dateTime, maskDocumento, todayISO } from "@/lib/format";
 import { EncaminharButton } from "@/components/processos/encaminhar-button";
 import { ConcluirCasoButtons } from "@/components/processos/concluir-caso-buttons";
 import { EditarEncaminhamentoButton } from "@/components/processos/editar-encaminhamento-button";
@@ -166,7 +166,7 @@ export default async function EncaminhadosPage({ searchParams }: { searchParams:
       )}
       {habilitador && (
         <Card className="mb-6">
-          <CardHeader icon={<BadgeCheck className="h-4 w-4" />} title={`Fila de habilitação (${hab.length})`} description="Todos os processos “Para habilitação”, os mais antigos primeiro. Habilite com o protocolo do INSS e o estado atual." action={<Link href="/administrativo/habilitacoes" className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Habilitações por mês</Link>} />
+          <CardHeader icon={<BadgeCheck className="h-4 w-4" />} title={`Fila de habilitação (${hab.length})`} description="Todos os processos “Para habilitação”, os mais antigos primeiro. Habilite com o protocolo do INSS e o estado atual." action={<Link href={`/administrativo/processos?habilitado=${todayISO().slice(0, 7)}`} className="text-sm font-semibold text-brand-600 hover:underline dark:text-brand-300">Habilitados no mês</Link>} />
           {!hab.length ? <EmptyState title="Nenhum processo esperando habilitação" /> : (
             <div className="overflow-x-auto">
               <table className="table-base">

@@ -8,6 +8,7 @@ import { todayISO } from "@/lib/format";
 import { carregarRelatorioTrabalho } from "@/lib/relatorio-trabalho";
 import { cpfBR, dataBR, periodoRelatorio } from "@/lib/relatorio-trabalho/formato";
 import { PageHeader } from "@/components/ui/page-header";
+import { RelatoriosAbas } from "@/components/relatorios/relatorios-abas";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ResumoAutomatico } from "@/components/relatorios/resumo-automatico";
@@ -42,11 +43,12 @@ export default async function RelatorioTrabalhoPage({ searchParams }: { searchPa
     <>
       <PageHeader
         eyebrow="Relatórios"
-        title="Relatório de trabalho"
+        title="Relatórios"
         description={equipe
           ? "O que cada funcionário fez com os clientes, dia a dia ou no mês, no formato da planilha entregue à administração."
           : "O que você fez com os clientes, dia a dia ou no mês, pronto para entregar à administração."}
       />
+      <RelatoriosAbas ativa="funcionario" profile={profile} />
 
       <Card className="mb-6">
         <form method="get" className="flex flex-col flex-wrap gap-3 p-4 sm:flex-row sm:items-end">

@@ -58,8 +58,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `/acessos` › Por usuário).
 - Fila de habilitação: `habilitadores(empresa)`/`eh_habilitador()` (de `configuracoes.fluxo_processos.habilitacao`) veem todo
   processo em `habilitacao` e os que já mudaram (via `can_access_cliente`); fila em `/administrativo/encaminhados`.
-  Habilitações por mês: `/administrativo/habilitacoes` (`src/lib/habilitacoes.ts`; feitas por `habilitado_em`, a fazer = status
-  `habilitacao` pelo mês em que entrou na fila no histórico) e planilha `/api/habilitacoes?ano=`.
+  Habilitados por mês: filtro "Habilitação" de `/administrativo/processos` (`?habilitado=AAAA-MM` → `habilitado_em` no mês; `p_hab_mes` em
+  `cliente_casos_resumo`); `/administrativo/habilitacoes` só redireciona. A fila "para habilitar" = status `habilitacao`.
   Gatilho `cliente_caso_avisar_setor`: troca de status por uma pessoa para pendência/exigência/análise/habilitação avisa o
   setor (chave `caso_status:<caso>:<status>:<dia>`; o aviso da ficha usa a mesma chave e substitui texto e link).
 - Clientes do assessor: `clientes.assessor_id` → `assessores.user_id` (o assessor vê os seus; a supervisora, os da equipe via
@@ -81,6 +81,8 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   habilitações, encaminhamentos, documentos, fichas, dossiês, ligações, visitas) e o relatório junta o que a pessoa completou em
   `resumos_diarios` (ligações, ligações sem cadastro, `atividades` = trabalho fora do sistema, dificuldades). Aparece em "Meu resumo do dia"
   (quadro "Relatório automático do dia" + downloads), na tela do relatório, no PDF e nas abas "Resumo automático"/"Fora do sistema" do Excel.
+  Menu enxuto: um item "Relatórios de trabalho" com abas (`RelatoriosAbas`): Por funcionário (`/relatorios/trabalho`), Geral da equipe
+  (`/relatorios/equipe`) e Processos (`/relatorios/assessores`). Não crie tela nova para o que cabe como filtro ou aba.
 - Painel administrativo (`/administrativo`): `painel_processos_adm()` (invoker; status, filas dos setores, benefícios, exigências,
   atenção) em `components/administrativo/painel-processos.tsx` + metas/ritmo/movimentações da equipe em `painel-equipe.tsx`.
 - Metas são privadas: só o master e quem tem `metas.ver_equipe` (Vanuza) veem as de todos e a produção da equipe

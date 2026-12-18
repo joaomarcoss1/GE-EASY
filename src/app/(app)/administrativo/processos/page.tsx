@@ -90,7 +90,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
   const [{ data, count, error }, { data: resumoData }, { data: opcoesData }] = await Promise.all([
     aba === "lista" ? lista : Promise.resolve({ data: [], count: null, error: null }),
     // sem a migração do filtro por mês, refaz o resumo sem ele (a lista continua filtrada)
-    supabase.rpc("cliente_casos_resumo", argsResumo(f)).then((r) => (r.error && f.mes ? supabase.rpc("cliente_casos_resumo", argsResumo({ ...f, mes: null })) : r)),
+    supabase.rpc("cliente_casos_resumo", argsResumo(f)).then((r) => (r.error && (f.mes || f.habMes) ? supabase.rpc("cliente_casos_resumo", argsResumo({ ...f, mes: null, habMes: null })) : r)),
     supabase.rpc("cliente_casos_opcoes"),
   ]);
   const casos = (data ?? []) as unknown as Caso[];
@@ -99,7 +99,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
   const op = (opcoesData ?? { tipos: [], cidades: [], corretores: [], anos: [] }) as { tipos: string[]; cidades: string[]; corretores: { nome: string; n: number }[]; anos: number[] };
   const opcoes = (xs: (string | number)[]): Option[] => xs.map((x) => ({ value: String(x), label: String(x) }));
   const consultores: Option[] = op.corretores.map((c) => ({ value: c.nome, label: `${c.nome} (${c.n})` }));
-  const filtrando = !!(f.q || f.status || f.tipo || f.corretor || f.cidade || f.ano || f.pendencia || f.habilitado !== null || f.exigencia || f.assinaturas);
+  const filtrando = !!(f.q || f.mes || f.status || f.tipo || f.corretor || f.cidade || f.ano || f.pendencia || f.habilitado !== null || f.exigencia || f.assinaturas);
   const ind = resumo.indicadores ?? vazio;
   const podeRestritos = can(profile, "processos.status_restritos");
   const podeEditar = can(profile, "clientes.write");
@@ -173,7 +173,7 @@ export default async function ProcessosClientesPage({ searchParams }: { searchPa
             <FilterSelect param="ano" options={opcoes(op.anos)} allLabel="Todos os anos" />
             <FilterSelect param="mes" options={opcoesMes()} allLabel="Todos os meses (entrada)" />
             <FilterSelect param="pendencia" options={CASO_PENDENCIAS} allLabel="Qualquer pendência" />
-            <FilterSelect param="habilitado" options={[{ value: "sim", label: "Com data de habilitação" }, { value: "nao", label: "Sem data de habilitação" }]} allLabel="Habilitação" />
+            <FilterSelect param="habilitado" options={[{ value: "sim", label: "Com data de habilitação" }, { value: "nao", label: "Sem data de habilitação" }, ...opcoesMes().map((m) => ({ value: m.value, label: `Habilitados em ${m.label}` }))]} allLabel="Habilitação" />
             <FilterSelect param="exigencia" options={[{ value: "aberta", label: "Exigência em aberto" }, { value: "cumprida", label: "Exigência cumprida" }, { value: "nenhuma", label: "Sem exigência" }]} allLabel="Exigência" />
             <FilterSelect param="assinaturas" options={[{ value: "faltando", label: "Falta contrato ou procuração" }, { value: "completas", label: "Contrato e procuração assinados" }]} allLabel="Assinaturas" />
           </Suspense>
