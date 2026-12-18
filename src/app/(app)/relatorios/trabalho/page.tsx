@@ -10,6 +10,7 @@ import { cpfBR, dataBR, periodoRelatorio } from "@/lib/relatorio-trabalho/format
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
+import { ResumoAutomatico } from "@/components/relatorios/resumo-automatico";
 
 export const metadata: Metadata = { title: "Relatório de trabalho" };
 
@@ -81,7 +82,7 @@ export default async function RelatorioTrabalhoPage({ searchParams }: { searchPa
           <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Entra tudo o que foi registrado no sistema: mudança de status, encaminhamentos, fichas de pendência/exigência, documentos anexados
-            ou marcados como enviados, exigências resolvidas no resumo do dia, dossiês e anotações no cliente.{podeSenha
+            ou marcados como enviados, exigências resolvidas no resumo do dia, dossiês e anotações no cliente. O que cada um completa no resumo do dia (ligações e trabalho fora do sistema) também entra.{podeSenha
               ? " A senha INSS sai sempre no Excel e no PDF (uso interno); cada download fica registrado."
               : " A senha INSS só sai no arquivo para quem pode vê-la na ficha do cliente."}
           </span>
@@ -99,7 +100,8 @@ export default async function RelatorioTrabalhoPage({ searchParams }: { searchPa
           {grupos.map((g) => (
             <Card key={g.usuario_id} className="mb-6">
               <CardHeader icon={<Users className="h-4 w-4" />} title={g.nome} description={`${g.linhas.length} cliente(s) · ${g.linhas.reduce((a, l) => a + l.acoes, 0)} registro(s) no sistema`} />
-              <div className="overflow-x-auto">
+              <ResumoAutomatico contagem={g.contagem} extras={g.extras} clientes={g.linhas.length} />
+              {g.linhas.length > 0 && <div className="overflow-x-auto border-t border-line">
                 <table className="table-base text-[13px]">
                   <thead>
                     <tr><th>Item</th><th>Nome do cliente</th><th>CPF</th><th>Semana</th><th>Causa</th><th>Pendências</th><th>Corretor</th><th>Resolução</th><th>Autodeclaração</th></tr>
@@ -120,7 +122,7 @@ export default async function RelatorioTrabalhoPage({ searchParams }: { searchPa
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </div>}
             </Card>
           ))}
         </>

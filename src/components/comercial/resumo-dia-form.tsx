@@ -169,14 +169,14 @@ export function ResumoDiaForm({ inicial, clientes, clientesExigencia, clientesPe
       </section>
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold">3. Como foi o dia</h2>
+        <h2 className="mb-2 text-sm font-semibold">3. Trabalho fora do sistema e como foi o dia</h2>
         <div className="mb-3 flex flex-wrap gap-1.5">
           {DIA_AVALIACOES.map((a) => (
             <button key={a.value} type="button" onClick={() => set("avaliacao", v.avaliacao === a.value ? null : (a.value as ResumoDiaInput["avaliacao"]))} className={cn("rounded-full border px-4 py-1.5 text-sm font-semibold", v.avaliacao === a.value ? "border-brand-600 bg-brand-700 text-white" : "border-line")}>{a.label}</button>
           ))}
         </div>
         <div className="grid gap-2 lg:grid-cols-3">
-          <textarea className="input" rows={2} maxLength={1000} placeholder="O que fez de mais importante (opcional)" value={v.atividades ?? ""} onChange={(e) => set("atividades", e.target.value)} />
+          <textarea className="input" rows={2} maxLength={1000} placeholder="Outras atividades feitas fora do sistema: WhatsApp, atendimento presencial, ida ao INSS, cartório… (entra no relatório)" value={v.atividades ?? ""} onChange={(e) => set("atividades", e.target.value)} />
           <textarea className="input" rows={2} maxLength={1000} placeholder="Dificuldades ou pendências para a gestão (opcional)" value={v.dificuldades ?? ""} onChange={(e) => set("dificuldades", e.target.value)} />
           <textarea className="input" rows={2} maxLength={1000} placeholder="Plano para amanhã (opcional)" value={v.plano_amanha ?? ""} onChange={(e) => set("plano_amanha", e.target.value)} />
         </div>

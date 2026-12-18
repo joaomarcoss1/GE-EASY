@@ -6,9 +6,9 @@ import { can } from "@/lib/rbac";
 import { todayISO } from "@/lib/format";
 import { registrarAcesso } from "@/lib/actions/utils";
 import { aba, gerarPlanilha, paraData, respostaPlanilha } from "@/lib/planilha";
-import { carregarRelatorioTrabalho, senhasDosClientes, type LinhaTrabalho } from "@/lib/relatorio-trabalho";
+import { carregarRelatorioTrabalho, senhasDosClientes, type LinhaTrabalho, type RelatorioFuncionario } from "@/lib/relatorio-trabalho";
 import { gerarPdfRelatorio } from "@/lib/relatorio-trabalho/pdf";
-import { cpfBR, dataBR, nomeArquivoRelatorio, periodoRelatorio } from "@/lib/relatorio-trabalho/formato";
+import { INDICADORES, contagemVazia, cpfBR, dataBR, nomeArquivoRelatorio, periodoRelatorio, comDeclarados, type ComplementoDia } from "@/lib/relatorio-trabalho/formato";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
   const geradoPor = session.profile.full_name || session.profile.email;
   const arquivo = nomeArquivoRelatorio(p.tipo, p.valor, usuario === null ? "todos" : nomeFuncionario);
   // relatório de uma pessoa sem nenhuma atividade: mesmo assim sai com o nome dela
-  const lista = grupos.length ? grupos : [{ usuario_id: usuario ?? "", nome: nomeFuncionario, linhas: [] as LinhaTrabalho[] }];
+  const lista: RelatorioFuncionario[] = grupos.length ? grupos : [{ usuario_id: usuario ?? "", nome: nomeFuncionario, linhas: [], contagem: contagemVazia(), extras: [] }];
 
   if (formato === "pdf") {
     const pdf = await gerarPdfRelatorio({ titulo: p.titulo, periodo, empresa, geradoPor, grupos: lista, comSenha });
@@ -83,7 +83,30 @@ export async function GET(req: NextRequest) {
     usuario: geradoPor,
     filtros: [`Período: ${periodo}`, `Funcionário(a): ${nomeFuncionario}`],
     resumo: lista.length > 1 ? lista.map((g) => ({ rotulo: `${g.nome} — clientes trabalhados`, valor: g.linhas.length })) : undefined,
-    abas: lista.map((g) => aba(g.nome, colunas, g.linhas.map((l, i) => ({ ...l, item: i + 1 })))),
+    abas: [
+      ...lista.map((g) => aba(g.nome, colunas, g.linhas.map((l, i) => ({ ...l, item: i + 1 })))),
+      // resumo automático: o que o sistema captou de cada um, por tipo de trabalho
+      aba("Resumo automático", [
+        { titulo: "FUNCIONÁRIO(A)", valor: (g: RelatorioFuncionario) => g.nome, largura: 28 },
+        { titulo: "CLIENTES", valor: (g: RelatorioFuncionario) => g.linhas.length, formato: "inteiro" as const, largura: 10 },
+        ...INDICADORES.map((i) => ({
+          titulo: i.rotulo.toUpperCase(),
+          valor: (g: RelatorioFuncionario) => comDeclarados(g.contagem, g.extras)[i.k],
+          formato: "inteiro" as const,
+          largura: 14,
+        })),
+      ], lista),
+      // o que cada um completou no resumo do dia (ligações e trabalho fora do sistema)
+      aba("Fora do sistema", [
+        { titulo: "FUNCIONÁRIO(A)", valor: (e: ComplementoDia & { nome: string }) => e.nome, largura: 26 },
+        { titulo: "DATA", valor: (e: ComplementoDia & { nome: string }) => paraData(e.data), formato: "data" as const, largura: 12 },
+        { titulo: "LIGAÇÕES", valor: (e: ComplementoDia & { nome: string }) => e.ligacoes, formato: "inteiro" as const, largura: 10 },
+        { titulo: "VISITAS", valor: (e: ComplementoDia & { nome: string }) => e.visitas, formato: "inteiro" as const, largura: 10 },
+        { titulo: "LIGAÇÕES SEM CADASTRO", valor: (e: ComplementoDia & { nome: string }) => e.ligacoes_sem_cadastro.join("\n"), largura: 40 },
+        { titulo: "OUTRAS ATIVIDADES (FORA DO SISTEMA)", valor: (e: ComplementoDia & { nome: string }) => e.atividades ?? "", largura: 60 },
+        { titulo: "DIFICULDADES", valor: (e: ComplementoDia & { nome: string }) => e.dificuldades ?? "", largura: 40 },
+      ], lista.flatMap((g) => g.extras.map((e) => ({ ...e, nome: g.nome })))),
+    ],
   });
   const resp = respostaPlanilha(buf, arquivo);
   resp.headers.set("Content-Disposition", `attachment; filename="${arquivo}.xlsx"`);

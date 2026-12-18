@@ -77,6 +77,10 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   pessoa/todos com `metas.ver_equipe`; junta histórico de status, encaminhamentos, fichas, documentos anexados/marcados,
   exigências do resumo do dia, dossiês e anotações), `src/lib/relatorio-trabalho` (Excel e PDF), tela `/relatorios/trabalho`
   (diário/mensal) e download `/api/relatorios/trabalho`. Senha INSS sempre no arquivo (uso interno) para quem tem `clientes.write`; acesso registrado.
+  Resumo automático: `contarAtividades` (`relatorio-trabalho/formato.ts`) classifica as linhas (análises, pendências/exigências cumpridas,
+  habilitações, encaminhamentos, documentos, fichas, dossiês, ligações, visitas) e o relatório junta o que a pessoa completou em
+  `resumos_diarios` (ligações, ligações sem cadastro, `atividades` = trabalho fora do sistema, dificuldades). Aparece em "Meu resumo do dia"
+  (quadro "Relatório automático do dia" + downloads), na tela do relatório, no PDF e nas abas "Resumo automático"/"Fora do sistema" do Excel.
 - Painel administrativo (`/administrativo`): `painel_processos_adm()` (invoker; status, filas dos setores, benefícios, exigências,
   atenção) em `components/administrativo/painel-processos.tsx` + metas/ritmo/movimentações da equipe em `painel-equipe.tsx`.
 - Metas são privadas: só o master e quem tem `metas.ver_equipe` (Vanuza) veem as de todos e a produção da equipe

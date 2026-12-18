@@ -1,7 +1,7 @@
 import "server-only";
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from "pdf-lib";
 import { LOGO_PNG_BASE64 } from "@/lib/planilha/logo";
-import { COLUNAS_RELATORIO, cpfBR, dataBR } from "./formato";
+import { COLUNAS_RELATORIO, comDeclarados, contagemVazia, cpfBR, dataBR, indicadoresComValor, textoComplemento } from "./formato";
 import type { RelatorioFuncionario } from "./index";
 
 const PAGINA: [number, number] = [841.89, 595.28]; // A4 deitado
@@ -66,7 +66,19 @@ export async function gerarPdfRelatorio(o: { titulo: string; periodo: string; em
     y -= h + 4;
   };
 
-  const novaPagina = (funcionario: string, total: number) => {
+  const largura = PAGINA[0] - 2 * M;
+  /** parágrafo corrido em toda a largura, com quebra de página (sem repetir o cabeçalho da tabela) */
+  const paragrafo = (texto: string, f: PDFFont, size: number, cor = COR.texto, funcionario = "", total = 0) => {
+    for (const t of quebrar(texto, f, size, largura - 8)) {
+      if (y - size - 3 < M + 18) {
+        novaPagina(funcionario, total, false);
+      }
+      page.drawText(t, { x: M + 4, y: y - size, size, font: f, color: cor });
+      y -= size + 3;
+    }
+  };
+
+  const novaPagina = (funcionario: string, total: number, comTabela = true) => {
     page = doc.addPage(PAGINA);
     paginas.push(page);
     const alto = PAGINA[1];
@@ -75,16 +87,18 @@ export async function gerarPdfRelatorio(o: { titulo: string; periodo: string; em
     page.drawText(limpar(`Funcionário(a): ${funcionario}`), { x: M + 110, y: alto - M - 29, size: 10.5, font: bold, color: COR.texto });
     page.drawText(limpar(`${o.empresa} · Período: ${o.periodo} · ${total} cliente(s)`), { x: M + 110, y: alto - M - 42, size: 8.5, font, color: COR.muted });
     y = alto - M - 56;
-    cabecalhoTabela();
+    if (comTabela) cabecalhoTabela();
   };
 
-  const grupos = o.grupos.length ? o.grupos : [{ usuario_id: "", nome: "—", linhas: [] }];
+  const grupos = o.grupos.length ? o.grupos : [{ usuario_id: "", nome: "—", linhas: [], contagem: contagemVazia(), extras: [] }];
   for (const g of grupos) {
-    novaPagina(g.nome, g.linhas.length);
-    if (!g.linhas.length) {
-      page.drawText(limpar("Nenhuma atividade registrada no sistema neste período."), { x: M + 4, y: y - 14, size: 9, font, color: COR.muted });
-      continue;
-    }
+    novaPagina(g.nome, g.linhas.length, false);
+    // resumo automático: o que o sistema captou, por tipo de trabalho
+    const ind = indicadoresComValor(comDeclarados(g.contagem, g.extras));
+    paragrafo("RESUMO AUTOMÁTICO (registrado pelo sistema)", bold, 8.5, COR.brand, g.nome, g.linhas.length);
+    paragrafo(ind.length ? ind.map((i) => `${i.rotulo}: ${i.valor}`).join("   ·   ") : "Nenhuma atividade registrada no sistema neste período.", font, 8, COR.texto, g.nome, g.linhas.length);
+    y -= 6;
+    if (g.linhas.length) cabecalhoTabela();
     g.linhas.forEach((l, i) => {
       const valores = [
         String(i + 1), l.cliente_nome, cpfBR(l.cpf), o.comSenha ? (l.senha ?? "") : "", String(l.semana), l.causa,
@@ -100,9 +114,19 @@ export async function gerarPdfRelatorio(o: { titulo: string; periodo: string; em
       page.drawLine({ start: { x: M, y: y - h }, end: { x: PAGINA[0] - M, y: y - h }, thickness: 0.4, color: COR.linha });
       y -= h;
     });
-    const acoes = g.linhas.reduce((a, l) => a + l.acoes, 0);
-    if (y < M + 34) novaPagina(g.nome, g.linhas.length);
-    page.drawText(limpar(`Total: ${g.linhas.length} cliente(s) · ${acoes} registro(s) no sistema`), { x: M, y: y - 16, size: 9, font: bold, color: COR.brand });
+    if (g.linhas.length) {
+      const acoes = g.linhas.reduce((a, l) => a + l.acoes, 0);
+      if (y < M + 34) novaPagina(g.nome, g.linhas.length, false);
+      page.drawText(limpar(`Total: ${g.linhas.length} cliente(s) · ${acoes} registro(s) no sistema`), { x: M, y: y - 16, size: 9, font: bold, color: COR.brand });
+      y -= 26;
+    }
+    // o que a pessoa completou no resumo do dia
+    const extras = g.extras.filter((e) => textoComplemento(e) !== dataBR(e.data));
+    if (extras.length) {
+      y -= 4;
+      paragrafo("COMPLETADO PELO(A) FUNCIONÁRIO(A) NO RESUMO DO DIA (ligações e trabalho fora do sistema)", bold, 8.5, COR.brand, g.nome, g.linhas.length);
+      for (const e of extras) paragrafo(`• ${textoComplemento(e)}`, font, 7.6, COR.texto, g.nome, g.linhas.length);
+    }
   }
 
   paginas.forEach((p, i) => {
