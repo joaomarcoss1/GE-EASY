@@ -70,6 +70,10 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   `/api/casos/[id]/dossie` (GET checklist + anteriores, POST gera), gravado no bucket privado `dossies` (ZIP + PDF único,
   até 50 MB cada) e registrado em `dossies`. Reclassificar documento (só a categoria): `reclassificar_documento()`.
   Botão `DossieButton` na ficha do cliente, lista de processos, fila de habilitação e ficha de pendências/exigências.
+- Linha do tempo do processo (PDF formal com logo, cliente, processo, resumo de prazos e cada data em ordem): `src/lib/linha-do-tempo`
+  (`eventos.ts` puro: histórico de status, datas do processo, encaminhamentos, fichas, documentos, dossiês e anotações; `pdf.ts`),
+  rota `/api/casos/[id]/linha-do-tempo` (RLS de quem pede; acesso registrado) e `LinhaDoTempoButton` ao lado do `DossieButton`.
+  Nome da empresa nos documentos = `empresas.nome` (EASY Consultoria Jurídica).
 - Relatório da equipe interna: `produtividade_equipe(de, ate)` (definer; exige `clientes.ver_todos`; conta pelo histórico de status,
   fichas, dossiês e resumos), tela `/relatorios/equipe` e cartão "Equipe no mês" no painel da diretoria (`src/lib/equipe.ts`).
 - Relatório de trabalho (formato da planilha entregue à administração: item, cliente, CPF, senha INSS, semana, causa,

@@ -1,3 +1,4 @@
+import { LinhaDoTempoButton } from "@/components/processos/linha-do-tempo-button";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Printer } from "lucide-react";
@@ -71,6 +72,7 @@ export default async function FichaPendenciaPage({ params }: { params: Promise<{
             <LinkButton href={setor ? T.rota : "/administrativo/encaminhados"} variant="ghost" size="sm"><ArrowLeft className="h-4 w-4" /> {setor ? T.titulo : "Encaminhados para mim"}</LinkButton>
             <LinkButton href={`/clientes/${ficha.cliente_id}`} variant="secondary" size="sm">Ficha do cliente</LinkButton>
             <DossieButton casoId={ficha.caso_id} cliente={ficha.clientes?.nome ?? "Cliente"} tipo={caso?.tipo ?? ""} />
+            <LinhaDoTempoButton casoId={ficha.caso_id} compacto />
             <LinkButton href={`/administrativo/pendencias/${ficha.id}/imprimir`} variant="secondary" size="sm" prefetch={false}><Printer className="h-4 w-4" /> Imprimir</LinkButton>
           </div>
         }

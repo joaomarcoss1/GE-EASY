@@ -1,3 +1,4 @@
+import { LinhaDoTempoButton } from "@/components/processos/linha-do-tempo-button";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -297,6 +298,7 @@ export default async function ClientePage({ params, searchParams }: { params: Pr
                         {canWrite ? <StatusCasoSelect casoId={c.id} status={c.status} podeRestritos={can(profile, "processos.status_restritos")} protocolo={c.protocolo_inss} situacao={c.situacao_atual} /> : <StatusBadge options={CASO_STATUS} value={c.status} />}
                         {canWrite && <FormDrawerButton action={editarCaso} fields={camposCaso} values={{ recebido_em: c.recebido_em, protocolo_inss: c.protocolo_inss, situacao_atual: c.situacao_atual, observacoes: c.observacoes, habilitado_em: c.habilitado_em, habilitado_por: c.habilitado_por, pericia_em: c.pericia_em, avaliacao_em: c.avaliacao_em, prazo_em: c.prazo_em, prazo_motivo: c.prazo_motivo }} hidden={{ id: c.id }} title="Editar processo" description={c.tipo} icon="edit" variant="ghost" size="icon" width="max-w-lg" />}
                         <DossieButton casoId={c.id} cliente={cliente.nome} tipo={c.tipo} compacto />
+                        <LinhaDoTempoButton casoId={c.id} compacto />
                         {c.status === "exigencia" && <ExigenciaPrazo casoId={c.id} prazo={c.exigencia_prazo} prorrogada={c.exigencia_prorrogada} podeProrrogar={canWrite} />}
                         {c.pendencia && <Badge tone="amber">{optionLabel(CASO_PENDENCIAS, c.pendencia)}</Badge>}
                         {c.exigencia_cumprida && <Badge tone="green">exigência cumprida</Badge>}
