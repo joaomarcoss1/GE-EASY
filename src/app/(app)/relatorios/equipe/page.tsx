@@ -7,7 +7,6 @@ import { date, dateTime, num, todayISO } from "@/lib/format";
 import { rangeParam } from "@/components/dashboard/periods";
 import { carregarEquipe, INDICADOR_ROTULO, totalAcoes, type LinhaEquipe } from "@/lib/equipe";
 import { PageHeader } from "@/components/ui/page-header";
-import { RelatoriosAbas } from "@/components/relatorios/relatorios-abas";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -28,7 +27,7 @@ function principal(l: LinhaEquipe) {
 /** O que cada pessoa da equipe interna (Pendências, Exigências, Análise, Habilitação) fez no período. */
 export default async function RelatorioEquipePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   // metas e produção de todos: só o master e quem recebeu "metas.ver_equipe"
-  const { profile } = await requirePermission("metas.ver_equipe");
+  await requirePermission("metas.ver_equipe");
   const sp = await searchParams;
   const { de, ate } = rangeParam(sp.de, sp.ate);
   const hoje = todayISO();
@@ -45,7 +44,6 @@ export default async function RelatorioEquipePage({ searchParams }: { searchPara
         description={`O que cada pessoa registrou no sistema de ${date(de)} a ${date(ate)}. Os assessores estão na aba Processos.`}
         actions={<div className="flex flex-wrap gap-2"><LinkButton href="/relatorios/trabalho?tipo=mes&usuario=todos" variant="accent" size="sm">Mensal de todos (Excel/PDF)</LinkButton></div>}
       />
-      <RelatoriosAbas ativa="equipe" profile={profile} />
       <Card className="mb-6">
         <form className="flex flex-col flex-wrap gap-3 p-4 sm:flex-row sm:items-end" method="get">
           <label className="block text-sm"><span className="label">De</span><input type="date" name="de" defaultValue={de} max={hoje} className="input" /></label>

@@ -81,8 +81,11 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   habilitações, encaminhamentos, documentos, fichas, dossiês, ligações, visitas) e o relatório junta o que a pessoa completou em
   `resumos_diarios` (ligações, ligações sem cadastro, `atividades` = trabalho fora do sistema, dificuldades). Aparece em "Meu resumo do dia"
   (quadro "Relatório automático do dia" + downloads), na tela do relatório, no PDF e nas abas "Resumo automático"/"Fora do sistema" do Excel.
-  Menu enxuto: um item "Relatórios de trabalho" com abas (`RelatoriosAbas`): Por funcionário (`/relatorios/trabalho`), Geral da equipe
-  (`/relatorios/equipe`) e Processos (`/relatorios/assessores`). Não crie tela nova para o que cabe como filtro ou aba.
+  Menu enxuto: telas parecidas são UMA função no menu com abas no topo (`src/lib/funcoes-agrupadas.ts` + `AbasFuncao` no `AppShell`):
+  Fichas (pendências/exigências), Clientes (+ base/redistribuição), Relatórios de trabalho (por funcionário, equipe, processos, produção dos
+  assessores, resumo diário dos assessores), Painel do comercial (+ consórcios e seguros), Rotas e visitas, Leads e atendimentos (+ funil),
+  Relatórios gerenciais e Financeiro. O item do menu leva à 1ª aba que a pessoa pode abrir (`menuDaArea`); endereços antigos seguem válidos.
+  Não crie item novo no menu para o que cabe como filtro ou aba.
 - Painel administrativo (`/administrativo`): `painel_processos_adm()` (invoker; status, filas dos setores, benefícios, exigências,
   atenção) em `components/administrativo/painel-processos.tsx` + metas/ritmo/movimentações da equipe em `painel-equipe.tsx`.
 - Metas são privadas: só o master e quem tem `metas.ver_equipe` (Vanuza) veem as de todos e a produção da equipe

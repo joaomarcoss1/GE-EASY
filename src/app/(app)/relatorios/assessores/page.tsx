@@ -8,7 +8,6 @@ import { CASO_PENDENCIAS, CASO_STATUS } from "@/lib/constants";
 import { date, maskDocumento, num, todayISO } from "@/lib/format";
 import { carregarRelatorio, lerFiltroRelatorio, type CasoRelatorio } from "@/lib/relatorio-assessor";
 import { PageHeader } from "@/components/ui/page-header";
-import { RelatoriosAbas } from "@/components/relatorios/relatorios-abas";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Badge, StatusBadge, optionLabel } from "@/components/ui/badge";
@@ -56,7 +55,6 @@ export default async function RelatorioAssessoresPage({ searchParams }: { search
           </>
         }
       />
-      <RelatoriosAbas ativa="processos" profile={profile} />
       <Card className="mb-6">
         <form className="flex flex-col flex-wrap gap-3 p-4 sm:flex-row sm:items-end" method="get">
           <label className="block min-w-[220px] flex-1 text-sm"><span className="label">Assessor / consultor</span>

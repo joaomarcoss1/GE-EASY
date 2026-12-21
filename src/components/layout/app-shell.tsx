@@ -9,6 +9,7 @@ import { Notifications } from "./notifications";
 import { ThemeToggle, UserMenu } from "./user-menu";
 import { EmpresaSwitcher } from "./empresa-switcher";
 import { PageEffects } from "./page-effects";
+import { AbasFuncao } from "./abas-funcao";
 
 export function AppShell({
   profile,
@@ -61,7 +62,7 @@ export function AppShell({
         </header>
         <main className="mx-auto w-full max-w-[1500px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {/* a chave recria o bloco a cada tela, para a animação de entrada rodar na navegação */}
-          <div key={pathname} className="page-enter">{children}</div>
+          <div key={pathname} className="page-enter"><AbasFuncao profile={profile} />{children}</div>
         </main>
       </div>
       <CommandPalette profile={profile} areas={areas} plataformaAdmin={plataformaAdmin} open={palette} setOpen={setPalette} />

@@ -14,6 +14,10 @@ import { useEffect, useState } from "react";
 import { cn } from "@/lib/cn";
 import { AREAS } from "@/lib/constants";
 import { menuDaArea } from "@/lib/nav";
+import { mesmaFuncao, FUNCOES_AGRUPADAS } from "@/lib/funcoes-agrupadas";
+
+/** /relatorios/trabalho é de outra função que /relatorios: não marca os dois itens */
+const OUTRA_FUNCAO = (pathname: string, href: string) => FUNCOES_AGRUPADAS.some((f) => f.abas.some((a) => a.href === pathname) && !f.abas.some((a) => a.href === href));
 import { areaDoCaminho } from "@/lib/tenant";
 import type { Area, Profile } from "@/lib/types";
 
@@ -107,7 +111,7 @@ export function Sidebar({
         <nav className="relative flex-1 space-y-5 overflow-y-auto px-3 pb-6" aria-label="Menu principal">
           {grupos.map((group) => {
             const items = group.items;
-            const hasActive = items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/"));
+            const hasActive = items.some((i) => pathname === i.href || pathname.startsWith(i.href + "/") || mesmaFuncao(pathname, i.href));
             const isOpen = !group.collapsed || hasActive || expanded[group.label];
             return (
               <div key={group.label}>
@@ -127,7 +131,7 @@ export function Sidebar({
                 {isOpen && <ul className="stagger space-y-0.5">
                   {items.map((item) => {
                     const Icon = ICONS[item.icon] ?? LayoutDashboard;
-                    const active = pathname === item.href || (item.href !== "/administrativo" && pathname.startsWith(item.href + "/"));
+                    const active = pathname === item.href || mesmaFuncao(pathname, item.href) || (item.href !== "/administrativo" && pathname.startsWith(item.href + "/") && !OUTRA_FUNCAO(pathname, item.href));
                     return (
                       <li key={item.href}>
                         <Link
