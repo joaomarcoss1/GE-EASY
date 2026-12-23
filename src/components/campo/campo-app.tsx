@@ -1,11 +1,12 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Camera, CloudOff, Home, ListChecks, Loader2, Lock, Map as MapIcon, RefreshCw, Settings, Users } from "lucide-react";
+import { AlertTriangle, Camera, CloudOff, Home, ListChecks, Loader2, Lock, Map as MapIcon, RefreshCw, Settings, Users } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { enfileirar, pendentes, sincronizar as enviarFila, type ItemFila, type TipoItem } from "@/lib/campo/fila";
-import { apagarTudo, cifrar, conferirPin, decifrar, garantirProprietario, kvGet, kvSet, pendentesDoAparelho, temPin, type Cifrado } from "@/lib/campo/local";
-import { signOutCampo } from "@/lib/actions/auth";
+import { enfileirar, pendentes, retidos as listarRetidos, sincronizar as enviarFila, VERSAO_APP, type ItemFila, type TipoItem } from "@/lib/campo/fila";
+import { apagarTudo, bloquear, cifrar, conferirPin, decifrar, desbloqueado, garantirProprietario, kvGet, kvSet, pedirArmazenamentoPersistente, pendentesDoAparelho, pinAntigo, temPin, type Cifrado } from "@/lib/campo/local";
+import { compararVersao } from "@/lib/campo/agenda-fila";
+import { signOutCampo, signOutCampoPin } from "@/lib/actions/auth";
 import { Ctx, type CampoCtx } from "./contexto";
 import type { CheckinCampo, Snapshot, Tela } from "./tipos";
 import { TelaInicio } from "./tela-inicio";
@@ -82,6 +83,9 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
   const [pin, setPin] = useState("");
   /** envios pendentes de OUTRA conta guardados neste aparelho (não sincroniza nem apaga sozinho) */
   const [outroDono, setOutroDono] = useState<number | null>(null);
+  /** sessão vencida, 2FA ou troca de senha: os registros esperam a pessoa entrar de novo */
+  const [sessao, setSessao] = useState<{ motivo: "entrar" | "bloqueio"; mensagem: string } | null>(null);
+  const [retidosN, setRetidosN] = useState(0);
   const travado = useRef(false);
   const escondidoEm = useRef<number | null>(null);
 
@@ -93,6 +97,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
   const recalcular = useCallback(async (base: Snapshot | null) => {
     const itens = await pendentes();
     setFila(itens.length);
+    setRetidosN((await listarRetidos()).length);
     if (base) setSnap(await aplicarPendentes(base, itens));
   }, []);
 
@@ -101,7 +106,13 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
     try {
       const r = await fetch("/api/campo/snapshot", { cache: "no-store" });
       if (r.status === 410) { router.replace("/campo/entrar?motivo=revogado"); return; }
+      if (r.status === 401 || r.status === 403) {
+        const j = (await r.json().catch(() => null)) as { error?: string } | null;
+        setSessao({ motivo: r.status === 401 ? "entrar" : "bloqueio", mensagem: j?.error ?? "Entre novamente." });
+        return;
+      }
       if (!r.ok) return;
+      setSessao(null);
       const novo = (await r.json()) as Snapshot;
       await kvSet("snapshot", await cifrar(novo));
       setSnapBase(novo);
@@ -111,13 +122,16 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
     }
   }, [recalcular, router]);
 
-  const sincronizar = useCallback(async () => {
+  const sincronizar = useCallback(async (forcar = false) => {
     if (travado.current) return;
     setSinc(true);
     try {
-      const r = await enviarFila();
+      const r = await enviarFila(forcar === true);
       if (r.revogado) { router.replace("/campo/entrar?motivo=revogado"); return; }
+      setSessao(r.sessao ?? null);
+      setRetidosN(r.retidos);
       if (r.enviados) aviso(`${r.enviados} registro(s) enviado(s).`);
+      if (r.retidos && forcar === true) aviso(`${r.retidos} registro(s) recusado(s) pelo sistema esperam sua decisão em Envios.`, "erro");
       if (r.enviados || !r.offline) await atualizarPacote();
       else await recalcular(snapBase);
     } finally {
@@ -128,6 +142,8 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
   // inicialização: service worker, pacote local, conexão, sincronização periódica, bloqueio por PIN
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    // pede ao celular para não apagar o banco local (fila offline) por falta de espaço ou dias sem uso
+    void pedirArmazenamentoPersistente();
     (async () => {
       // Precisa acontecer antes de ler PIN, chave, snapshot ou fila.
       if ((await garantirProprietario(usuarioId, empresaId)) === "pendente_outro") {
@@ -136,7 +152,8 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
         setCarregando(false);
         return;
       }
-      if (await temPin()) setBloqueado(true);
+      if ((await temPin()) && !(await desbloqueado())) setBloqueado(true);
+      else if ((await temPin()) && (await pinAntigo())) setBloqueado(true);
       const local = await kvGet<Cifrado>("snapshot");
       if (!inicial && local) {
         const s = await decifrar<Snapshot>(local).catch(() => null);
@@ -165,8 +182,14 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
     navigator.serviceWorker?.addEventListener("message", msgSw);
     const t = setInterval(() => { if (navigator.onLine) sincronizar(); }, 90_000);
     const vis = async () => {
-      if (document.hidden) escondidoEm.current = Date.now();
-      else if (escondidoEm.current && Date.now() - escondidoEm.current > BLOQUEIO_MIN * 60_000 && (await temPin())) setBloqueado(true);
+      if (document.hidden) { escondidoEm.current = Date.now(); return; }
+      if (escondidoEm.current && Date.now() - escondidoEm.current > BLOQUEIO_MIN * 60_000 && (await temPin())) {
+        bloquear(); // tira a chave da memória: sem o PIN os dados não abrem
+        setBloqueado(true);
+        return;
+      }
+      // voltou ao app (no iPhone não há envio em segundo plano): envia o que ficou pendente
+      if (navigator.onLine) sincronizar();
     };
     document.addEventListener("visibilitychange", vis);
     return () => {
@@ -192,7 +215,7 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
     window.scrollTo(0, 0);
   }, []);
 
-  const ctx = useMemo<CampoCtx | null>(() => (snap ? { snap, online, fila, sincronizando: sinc, irPara, params, registrar, sincronizar, aviso } : null), [snap, online, fila, sinc, irPara, params, registrar, sincronizar, aviso]);
+  const ctx = useMemo<CampoCtx | null>(() => (snap ? { snap, online, fila, retidos: retidosN, sincronizando: sinc, irPara, params, registrar, sincronizar, aviso } : null), [snap, online, fila, retidosN, sinc, irPara, params, registrar, sincronizar, aviso]);
 
   if (outroDono !== null) {
     return (
@@ -233,9 +256,15 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
           onClick={async () => {
             const r = await conferirPin(pin);
             setPin("");
-            if (r === "ok") setBloqueado(false);
-            else if (r === "apagado") router.replace("/campo/entrar?motivo=revogado");
-            else aviso("PIN incorreto. Após 5 erros os dados do aparelho são apagados.", "erro");
+            if (r === "ok") {
+              setBloqueado(false);
+              if (await pinAntigo()) { irPara("ajustes", { novo_pin: "1" }); aviso("Crie um PIN novo de 6 números: ele passa a proteger os dados guardados no aparelho.", "erro"); }
+              const base = await kvGet<Cifrado>("snapshot");
+              const s = base ? await decifrar<Snapshot>(base).catch(() => null) : null;
+              if (s && s.usuario.id === usuarioId) { setSnapBase(s); await recalcular(s); }
+              if (navigator.onLine) { await atualizarPacote(); sincronizar(); }
+            } else if (r === "apagado") await signOutCampoPin();
+            else aviso("PIN incorreto. Após 5 erros os dados pessoais do aparelho são apagados (os envios pendentes ficam guardados).", "erro");
           }}
         >
           Desbloquear
@@ -274,12 +303,27 @@ export function CampoApp({ inicial, usuarioId, empresaId, vapidKey, versaoMinima
             <p className="truncate text-xs text-white/70">{ctx.snap.empresa.nome}</p>
             <p className="truncate font-semibold">{ctx.snap.usuario.nome}</p>
           </div>
-          <button type="button" onClick={sincronizar} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold" aria-label="Sincronizar">
+          <button type="button" onClick={() => sincronizar(true)} className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-2 text-xs font-semibold" aria-label="Sincronizar">
             {sinc ? <Loader2 className="h-4 w-4 animate-spin" /> : online ? <RefreshCw className="h-4 w-4" /> : <CloudOff className="h-4 w-4" />}
             {online ? (fila ? `${fila} a enviar` : "em dia") : `offline${fila ? ` · ${fila}` : ""}`}
           </button>
         </header>
-        {versaoMinima && versaoMinima > "1.0.0" && <div className="bg-amber-100 px-4 py-2 text-xs text-amber-900">Há uma versão nova do app. Feche e abra de novo para atualizar.</div>}
+        {sessao && (
+          <div className="flex items-start gap-2 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              <b className="block">{fila ? `${fila} registro(s) esperando você entrar de novo` : "Entre de novo no sistema"}</b>
+              {sessao.mensagem} Nada foi perdido.
+            </span>
+            <a href={sessao.motivo === "entrar" ? "/campo/entrar" : "/inicio"} className="shrink-0 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white">{sessao.motivo === "entrar" ? "Entrar" : "Resolver"}</a>
+          </div>
+        )}
+        {retidosN > 0 && (
+          <button type="button" onClick={() => irPara("fila")} className="flex w-full items-center gap-2 bg-amber-100 px-4 py-2 text-left text-xs font-semibold text-amber-900">
+            <AlertTriangle className="h-4 w-4" /> {retidosN} registro(s) recusado(s) pelo sistema: toque para decidir (estão guardados)
+          </button>
+        )}
+        {versaoMinima && compararVersao(versaoMinima, VERSAO_APP) > 0 && <div className="bg-amber-100 px-4 py-2 text-xs text-amber-900">Há uma versão nova do app. Feche e abra de novo para atualizar.</div>}
         {msg && <div className={cn("mx-4 mt-3 rounded-xl px-4 py-3 text-sm font-medium", msg.tipo === "ok" ? "bg-emerald-50 text-emerald-800" : "bg-red-50 text-red-700")}>{msg.texto}</div>}
         <main className="flex-1 px-4 py-4">
           {tela === "inicio" && <TelaInicio />}

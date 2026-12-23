@@ -7,6 +7,28 @@ import { analisar, carregarImagem, endireitar, paraJpeg, type Filtro } from "@/l
 import { montarPdf } from "@/lib/campo/pdf";
 import type { Quad } from "@/lib/campo/visao";
 import { useCampo } from "./contexto";
+import { cifrar, decifrar, decifrarBytes, kvDel, kvGet, kvSet, type Cifrado } from "@/lib/campo/local";
+
+/** Rascunho do scanner guardado (cifrado) a cada página aceita: o Android costuma fechar o app ao abrir a câmera. */
+interface Rascunho {
+  meta: Cifrado; // { clienteId, categoria, dims: {largura, altura}[] }
+  paginas: Cifrado[];
+}
+async function salvarRascunho(clienteId: string, categoria: string, paginas: { jpeg: Blob; largura: number; altura: number }[]) {
+  if (!paginas.length) return kvDel("rascunho_scanner");
+  const r: Rascunho = {
+    meta: await cifrar({ clienteId, categoria, dims: paginas.map((p) => ({ largura: p.largura, altura: p.altura })) }),
+    paginas: await Promise.all(paginas.map(async (p) => cifrar(await p.jpeg.arrayBuffer()))),
+  };
+  await kvSet("rascunho_scanner", r);
+}
+async function lerRascunho() {
+  const r = await kvGet<Rascunho>("rascunho_scanner");
+  if (!r) return null;
+  const meta = await decifrar<{ clienteId: string; categoria: string; dims: { largura: number; altura: number }[] }>(r.meta);
+  const paginas = await Promise.all(r.paginas.map(async (c, i) => ({ jpeg: new Blob([await decifrarBytes(c)], { type: "image/jpeg" }), ...meta.dims[i] })));
+  return { clienteId: meta.clienteId, categoria: meta.categoria, paginas };
+}
 
 interface Pagina {
   jpeg: Blob;
@@ -66,6 +88,21 @@ export function TelaScanner() {
 
   useEffect(() => () => paginas.forEach((p) => URL.revokeObjectURL(p.url)), [paginas]);
 
+  // recupera páginas fotografadas antes de o app ser fechado
+  const [recuperado, setRecuperado] = useState(false);
+  const [carregado, setCarregado] = useState(false);
+  useEffect(() => {
+    lerRascunho().then((r) => {
+      if (!r?.paginas.length) return;
+      setPaginas(r.paginas.map((p) => ({ ...p, url: URL.createObjectURL(p.jpeg) })));
+      if (r.clienteId) setClienteId((atual) => atual || r.clienteId);
+      if (r.categoria) setCategoria(r.categoria);
+      setRecuperado(true);
+    }).catch(() => undefined).finally(() => setCarregado(true));
+  }, []);
+  // só grava depois de ler (senão a lista vazia do início apagaria o rascunho)
+  useEffect(() => { if (carregado) void salvarRascunho(clienteId, categoria, paginas).catch(() => undefined); }, [carregado, clienteId, categoria, paginas]);
+
   const capturar = async (f: File) => {
     setOcupado(true);
     try {
@@ -105,6 +142,8 @@ export function TelaScanner() {
       ]);
       aviso(`Documento salvo (${(pdf.length / 1024 / 1024).toFixed(1)} MB). Será enviado para análise.`);
       setPaginas([]);
+      setRecuperado(false);
+      await kvDel("rascunho_scanner").catch(() => undefined);
     } finally {
       setOcupado(false);
     }
@@ -146,6 +185,7 @@ export function TelaScanner() {
           <button type="button" onClick={marcarEntregue} className="w-full rounded-xl bg-brand-700 py-2.5 text-sm font-bold text-white">Confirmar entregue</button>
         </div>
       )}
+      {recuperado && paginas.length > 0 && <p className="rounded-xl bg-sky-50 p-2 text-xs text-sky-800">Páginas recuperadas do último escaneamento. Confira e salve o PDF.</p>}
       {paginas.length > 0 && (
         <>
           <div className="grid grid-cols-3 gap-2">

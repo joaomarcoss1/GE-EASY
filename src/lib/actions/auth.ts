@@ -104,6 +104,12 @@ export async function signOutCampo() {
   redirect("/campo/entrar");
 }
 
+/** Cinco erros de PIN no app de campo: encerra a sessão (a pessoa entra de novo com a senha). */
+export async function signOutCampoPin() {
+  await encerrarSessao({ origem: "app_campo", motivo: "pin_errado" });
+  redirect("/campo/entrar?motivo=pin");
+}
+
 /** Saída por inatividade (chamada pelo vigia de sessão no navegador). */
 export async function signOutInatividade() {
   await encerrarSessao({ motivo: "inatividade" });

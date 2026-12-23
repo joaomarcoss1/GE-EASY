@@ -1,14 +1,20 @@
 "use client";
-import { AlarmClock, Camera, Clock, Map as MapIcon, Receipt, UserPlus, Users, ClipboardList } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, AlarmClock, Camera, Clock, Map as MapIcon, Receipt, UserPlus, Users, ClipboardList } from "lucide-react";
 import { useCampo } from "./contexto";
+import { pendentes } from "@/lib/campo/fila";
 import { hojeISO } from "./tipos";
 
 const diasAte = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now()) / 86400_000);
 
 /** Painel do consultor: rota do dia, prazos dos 45 dias, leads, despesas e atalhos. */
 export function TelaInicio() {
-  const { snap, irPara } = useCampo();
+  const { snap, irPara, fila } = useCampo();
   const hoje = hojeISO();
+  // registro feito há mais de 24 h e ainda não enviado: o corretor precisa abrir com internet
+  const [maisAntigo, setMaisAntigo] = useState<string | null>(null);
+  useEffect(() => { pendentes().then((p) => setMaisAntigo(p[0]?.criado_em ?? null)).catch(() => undefined); }, [fila]);
+  const atrasado = maisAntigo && Date.now() - new Date(maisAntigo).getTime() > 24 * 3600_000;
   const rotaAtiva = snap.rotas.find((r) => r.status === "em_andamento") ?? snap.rotas.find((r) => r.data === hoje && r.status === "planejada");
   const feitas = rotaAtiva ? rotaAtiva.paradas.filter((p) => p.status === "visitada").length : 0;
   const atalhos = [
@@ -21,6 +27,12 @@ export function TelaInicio() {
 
   return (
     <div className="space-y-4">
+      {atrasado && (
+        <button type="button" onClick={() => irPara("fila")} className="flex w-full items-start gap-2 rounded-xl bg-red-50 p-3 text-left text-sm text-red-800">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span><b className="block">Há registros feitos há mais de 1 dia sem enviar</b>Conecte à internet (Wi-Fi ou dados) com o app aberto até o contador chegar a zero.</span>
+        </button>
+      )}
       {snap.pode.rotas && (
         <button type="button" onClick={() => irPara("rota", rotaAtiva ? { rota: rotaAtiva.id } : {})} className="card w-full p-4 text-left">
           <div className="flex items-center gap-2 text-sm font-semibold text-muted"><MapIcon className="h-4 w-4" /> Rota do dia</div>

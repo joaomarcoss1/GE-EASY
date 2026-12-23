@@ -64,7 +64,13 @@ export async function POST(req: NextRequest) {
   const form = await req.formData().catch(() => null);
   const metaTxt = form?.get("meta");
   if (typeof metaTxt !== "string" || metaTxt.length > 200_000) return rejeitado("Pacote inválido.");
-  const parsed = metaSchema.safeParse(JSON.parse(metaTxt));
+  let bruto: unknown;
+  try {
+    bruto = JSON.parse(metaTxt);
+  } catch {
+    return rejeitado("Pacote inválido.");
+  }
+  const parsed = metaSchema.safeParse(bruto);
   if (!parsed.success) return rejeitado("Pacote inválido.");
   const { dispositivo, item } = parsed.data;
 
@@ -99,9 +105,25 @@ export async function POST(req: NextRequest) {
           const { data: dup } = await db.rpc("verificar_documento_cliente", { p_documento: doc });
           const j = dup as { existe?: boolean; acessivel?: boolean; cliente_id?: string; carteira?: string } | null;
           if (j?.existe) {
+            // cliente já na carteira de quem cadastrou: abre o processo nele (se ainda não houver um do mesmo tipo)
+            if (j.acessivel && j.cliente_id && d.tipo_acao) {
+              const { data: ja } = await db.from("cliente_casos").select("id").eq("cliente_id", j.cliente_id).eq("tipo", d.tipo_acao).not("status", "in", "(arquivo_morto,indeferido)").limit(1);
+              if (!(ja ?? []).length) {
+                const hojeD = todayISO();
+                const rec = d.recebido_em && d.recebido_em >= "2000-01-01" && d.recebido_em <= hojeD ? d.recebido_em : hojeD;
+                const { error: eCaso } = await db.from("cliente_casos").insert({
+                  cliente_id: j.cliente_id, origem: "app_campo", tipo: d.tipo_acao, cidade: d.cidade, uf: d.uf?.toUpperCase() ?? null,
+                  recebido_em: rec, ano: Number(rec.slice(0, 4)), status: "em_analise",
+                });
+                if (!eCaso) {
+                  return resp({ status: "duplicado", mensagem: `Cliente já cadastrado na sua carteira: o processo de ${d.tipo_acao} foi aberto nele e os documentos vão para ele.`, dados: { cliente_id: j.cliente_id, documento: doc } });
+                }
+                console.error("[campo/sync] processo no cliente existente", eCaso.code, eCaso.message);
+              }
+            }
             return resp({
               status: "duplicado",
-              mensagem: j.acessivel ? "Cliente já cadastrado na sua carteira." : `Cliente já existe na carteira ${j.carteira === "administrativo" ? "administrativa" : j.carteira === "juridico" ? "jurídica" : "de outro consultor"}. Peça a transferência ao gestor.`,
+              mensagem: j.acessivel ? "Cliente já cadastrado na sua carteira: os documentos vão para ele." : `Cliente já existe na carteira ${j.carteira === "administrativo" ? "administrativa" : j.carteira === "juridico" ? "jurídica" : "de outro consultor"}. Peça a transferência ao gestor.`,
               dados: { cliente_id: j.acessivel ? j.cliente_id : null, documento: doc },
             });
           }
@@ -142,7 +164,7 @@ export async function POST(req: NextRequest) {
         const { data: existe } = await db.from("documentos").select("id").eq("id", item.id).maybeSingle();
         if (existe) return resp({ status: "ok", mensagem: "Já sincronizado." });
         const { data: cli } = await db.from("clientes").select("id").eq("id", v.data.cliente_id).maybeSingle();
-        if (!cli) return rejeitado("Cliente não encontrado (ou fora da sua carteira).");
+        if (!cli) return rejeitado("Cliente fora da sua carteira (CPF já cadastrado por outra pessoa) ou ainda não cadastrado. Peça a transferência ao gestor e toque em \"Tentar de novo\", ou escolha outro cliente. O arquivo continua guardado no aparelho.");
         const pasta = `empresas/${empresa}/clientes/${v.data.cliente_id}`;
         let caminho: string;
         let mime: string;
@@ -185,6 +207,8 @@ export async function POST(req: NextRequest) {
         if (!exigir("clientes.write")) return rejeitado("Sem permissão para marcar documentos.");
         const v = z.object({ cliente_id: UUID, categoria: z.string().trim().min(2).max(60), observacao: txt(200) }).safeParse(p);
         if (!v.success) return rejeitado("Dados inválidos.");
+        const { data: cliM } = await db.from("clientes").select("id").eq("id", v.data.cliente_id).maybeSingle();
+        if (!cliM) return rejeitado("Cliente fora da sua carteira ou ainda não cadastrado. Peça a transferência ao gestor e toque em \"Tentar de novo\", ou escolha outro cliente.");
         const { data: ja } = await db.from("documentos").select("id").eq("cliente_id", v.data.cliente_id).eq("categoria", v.data.categoria).eq("marcado_enviado", true).is("excluido_em", null).limit(1);
         if ((ja ?? []).length) return resp({ status: "ok", mensagem: "Documento já estava marcado como entregue." });
         const { error } = await db.rpc("marcar_documento_enviado", { p_cliente: v.data.cliente_id, p_categoria: v.data.categoria, p_doc: null, p_obs: v.data.observacao ?? "marcado pelo app de campo" });

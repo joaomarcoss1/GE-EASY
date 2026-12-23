@@ -26,6 +26,7 @@ export default async function EntrarCampoPage({ searchParams }: { searchParams: 
         <div className="rounded-3xl bg-surface p-6 text-fg shadow-2xl">
           {sp.motivo === "inatividade" && <p className="mb-4 rounded-xl bg-sky-50 px-3.5 py-2.5 text-sm text-sky-800">Sua sessão foi encerrada por inatividade. Entre novamente.</p>}
           {sp.motivo === "revogado" && <p className="mb-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">O acesso deste aparelho foi encerrado pela gestão e os dados locais foram apagados. Entre novamente.</p>}
+          {sp.motivo === "pin" && <p className="mb-4 rounded-xl bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900">PIN errado 5 vezes: os dados do aparelho foram apagados e a sessão foi encerrada. Os registros ainda não enviados continuam guardados: entre com a senha e digite o PIN certo para enviá-los.</p>}
           <LoginForm next={next} rotulo="Entrar no app de campo" />
         </div>
 
