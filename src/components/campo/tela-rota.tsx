@@ -7,6 +7,7 @@ import { AssinaturasRota, ChecklistVeiculo } from "./checklist-rota";
 import { useCampo } from "./contexto";
 import { hojeISO, posicaoAtual, type ParadaCampo, type RotaCampo } from "./tipos";
 import { FotoInput } from "./foto-input";
+import { motivosGpsSuspeito } from "@/lib/campo/gps";
 import { Mapa, type TomMapa } from "@/components/mapa/mapa";
 
 const fmt = (n: number, d = 1) => n.toLocaleString("pt-BR", { maximumFractionDigits: d });
@@ -198,7 +199,7 @@ function Parada({ rota, p, ativa }: { rota: RotaCampo; p: ParadaCampo; ativa: bo
   const enviarChegada = async (atual: { lat: number; lng: number; precisao: number | null; em: string; dist: number | null }) => {
     await registrar("checkin", {
       id: crypto.randomUUID(), rota_id: rota.id, parada_id: p.id, tipo: "chegada", lat: atual.lat, lng: atual.lng, precisao: atual.precisao,
-      dispositivo_em: new Date().toISOString(), justificativa: justificativa.trim() || null, mock: false,
+      dispositivo_em: new Date().toISOString(), justificativa: justificativa.trim() || null, mock: motivosGpsSuspeito(atual).length > 0,
     }, `Chegada: ${p.titulo}`, foto ? [{ campo: "foto", nome: "checkin.jpg", blob: foto }] : []);
     aviso(atual.dist != null && atual.dist > raio ? `Chegada registrada fora do raio (${atual.dist} m) — vai para revisão.` : "Chegada registrada.");
     setEtapa("nada"); setJust(""); setFoto(null);
@@ -211,7 +212,7 @@ function Parada({ rota, p, ativa }: { rota: RotaCampo; p: ParadaCampo; ativa: bo
       const atual = await posicaoAtual();
       await registrar("checkin", {
         id: crypto.randomUUID(), rota_id: rota.id, parada_id: p.id, tipo: "saida", lat: atual.lat, lng: atual.lng, precisao: atual.precisao,
-        dispositivo_em: new Date().toISOString(), resultado, observacao: obs.trim() || null, mock: false,
+        dispositivo_em: new Date().toISOString(), resultado, observacao: obs.trim() || null, mock: motivosGpsSuspeito(atual).length > 0,
       }, `Saída: ${p.titulo}`);
       aviso("Saída registrada.");
       setEtapa("nada");

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { motivosGpsSuspeito } from "../campo/gps";
 import { chaveDependencia, classificarResposta, compararVersao, proximaTentativa, trocarCliente } from "../campo/agenda-fila";
 
 const CLI = "11111111-1111-4111-8111-111111111111";
@@ -49,5 +50,15 @@ describe("fila offline do app de campo", () => {
     expect(compararVersao("1.10.0", "1.9.0")).toBeGreaterThan(0);
     expect(compararVersao("1.1.0", "1.1.0")).toBe(0);
     expect(compararVersao("1.0", "1.0.1")).toBeLessThan(0);
+  });
+});
+
+describe("GPS suspeito", () => {
+  const agora = Date.parse("2026-12-23T12:00:00Z");
+  it("leitura normal não levanta suspeita", () => {
+    expect(motivosGpsSuspeito({ lat: -9.6658123, lng: -35.7352987, precisao: 12, em: "2026-12-23T11:59:50Z" }, agora)).toEqual([]);
+  });
+  it("aponta precisão zero, coordenada redonda e leitura antiga", () => {
+    expect(motivosGpsSuspeito({ lat: -9.6658, lng: -35.7353, precisao: 0, em: "2026-12-23T11:45:00Z" }, agora)).toEqual(["sem precisão informada", "coordenada arredondada", "leitura antiga"]);
   });
 });

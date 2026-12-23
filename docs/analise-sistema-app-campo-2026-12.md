@@ -119,3 +119,13 @@ versão mínima numérica (M6), `npm audit fix`, descrição do `package.json`.
 
 **Fase 4 — avaliar app nativo (Capacitor) só se necessário:** envio em segundo plano no iPhone, detecção de GPS
 falso e scanner nativo de documentos. A versão web continua valendo; a nativa usaria o mesmo código e o mesmo banco.
+
+## 5. Situação em 23/12/2026 (depois das correções)
+
+- Fase 1: C1–C5 e M7 resolvidos (retidos, remapeamento do CPF duplicado, fila por dependência com nova tentativa crescente,
+  armazenamento persistente, aviso de sessão/2FA, rascunho do scanner, testes das regras da fila).
+- Fase 2: A1–A5 resolvidos (fotos guiadas com carimbo, itens, dano na saída, GPS e hora do aparelho, km conferido com a rota anterior,
+  relatório da rota imprimível com tudo e histórico por veículo). Exige o SQL `20261223150000_checklist_veiculo_completo.sql`.
+- Fase 3: M1, M2, M3, M6 resolvidos; `npm audit` sem vulnerabilidades (override do `unzipper`); descrição do `package.json`.
+- Fase 4 (web): envio ao voltar ao app, lembrete diário de pendências (`20261223151000_lembrete_envios_campo.sql`) e sinais de GPS
+  falso marcando o check-in para revisão. App nativo (Capacitor) fica para quando houver contas nas lojas (Google Play / App Store).

@@ -152,6 +152,17 @@ entre outros. Decisões e entrega das fases 1–3: `docs/ERP-MULTIEMPRESA.md` e 
   abre `cliente_casos` em análise, origem `app_campo`). Scanner: tipos filtrados pelo tipo de ação, anexar arquivos (até 25 MB, os
   grandes vão direto ao Storage e o `/api/campo/sync` só confere) e "Já entregue" (fila `marcar_enviado` → `marcar_documento_enviado`).
   Chegadas da rota contam como visitas no resumo do dia e entram no relatório de trabalho ("Visita (rota)").
+- App de campo — offline sem perda (2026-12-23): fila em `lib/campo/fila.ts` com regras puras em `lib/campo/agenda-fila.ts`
+  (ordem só por cliente/rota, novas tentativas com intervalo crescente, 401/403 viram aviso "entre de novo"). Recusa do servidor
+  NUNCA apaga: o registro vai para o store `retidos` (IndexedDB v2) e a pessoa tenta de novo, troca o cliente ou descarta (confirmado).
+  CPF já existente no pré-cadastro: `sync` devolve `dados.cliente_id` e a fila remapeia os documentos; o processo é aberto no cliente existente.
+  `navigator.storage.persist()` ao abrir; rascunho do scanner cifrado (`kv rascunho_scanner`). Com PIN (mín. 6) a chave dos dados é
+  cifrada por PBKDF2-SHA-512 do PIN (`chave_pin`); bloquear tira a chave da memória; 5 erros apagam os dados pessoais mas guardam
+  fila/retidos e encerram a sessão (`signOutCampoPin`). Lembrete `lembrar_envios_campo()` (10h/14h/18h) para aparelho com pendências.
+- Checklist do veículo (`lib/campo/checklist.ts`): painel + frente/traseira/laterais (fotos na hora, com data/hora/placa/GPS gravados
+  pelo `carimbar`), itens conferidos, observação, dano também na SAÍDA (dano prévio), GPS e `dispositivo_em`. O banco guarda
+  `km_anterior` (última chegada do mesmo veículo) e `inconsistencias_rotas()` aponta diferença > 5 km. Relatório da rota mostra tudo;
+  histórico em `/rotas/veiculos`.
 - Resumo do dia: `resumos_diarios` (um por usuário/dia; só hoje ou ontem), tela `/comercial/meu-resumo`
   (`salvarResumoDia`; ligações para clientes viram `interacoes` uma única vez), gestão em `/comercial/resumo-diario`,
   planilha `/api/resumos`, lembrete `lembrar_resumo_diario()` às 18h. Quem tem `fichas.exigencias` também informa
