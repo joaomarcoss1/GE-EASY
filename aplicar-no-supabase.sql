@@ -1,6 +1,17 @@
--- App de campo: checklist do veículo completo + lembrete de envios pendentes
--- (rode tudo de uma vez no SQL Editor do Supabase; não apaga dados)
+-- =====================================================================
+-- RODE TUDO DE UMA VEZ no Supabase › SQL Editor › New query › Run
+-- Não apaga dados de processos, clientes ou funcionários.
+-- =====================================================================
 
+-- 1) Nome da empresa: EASY Consultoria Jurídica (menu, PDFs, planilhas e relatórios)
+update public.empresas set nome = 'EASY Consultoria Jurídica'
+ where id = 'bdee63cf-d92f-4c1c-bc07-c48d30ffb7d6';
+
+update public.configuracoes
+   set valor = jsonb_set(valor, '{nome}', to_jsonb('EASY Consultoria Jurídica'::text))
+ where chave = 'empresa' and valor->>'nome' ilike '%cons_rcio%';
+
+-- 2) App de campo: checklist do veículo completo
 -- Checklist do veículo completo (app de campo):
 -- fotos guiadas (frente, traseira, laterais, avarias), itens conferidos, observação, avaria/dano também na saída
 -- (dano que o carro já tinha), GPS e hora do aparelho, e conferência do km com a última chegada do mesmo veículo.
@@ -96,6 +107,7 @@ language sql stable security invoker set search_path = '' as $$
 $$;
 grant execute on function public.inconsistencias_rotas() to authenticated;
 
+-- 3) App de campo: lembrete de envios pendentes (10h, 14h e 18h)
 -- Lembrete de envios pendentes do app de campo (no iPhone o envio só acontece com o app aberto):
 -- aparelho com registros não enviados e sem sincronizar há mais de 4 horas recebe aviso (notificação + push),
 -- no máximo um por aparelho a cada dia. A gestão vê o mesmo número em dispositivos.fila_pendente.
@@ -124,5 +136,8 @@ end $$;
 -- 10h, 14h e 18h (horário de Brasília = UTC-3)
 select cron.schedule('geeasy-lembrete-envios-campo', '0 13,17,21 * * *', 'select public.lembrar_envios_campo()');
 
--- conferência: deve listar as colunas novas
-select column_name from information_schema.columns where table_schema = 'public' and table_name = 'rota_checklists' and column_name in ('fotos', 'itens', 'dispositivo_em', 'km_anterior') order by 1;
+-- 4) Conferência: deve mostrar o nome novo e as 4 colunas novas (dispositivo_em, fotos, itens, km_anterior)
+select (select nome from public.empresas where id = 'bdee63cf-d92f-4c1c-bc07-c48d30ffb7d6') as empresa,
+       (select string_agg(column_name, ', ' order by column_name) from information_schema.columns
+         where table_schema = 'public' and table_name = 'rota_checklists'
+           and column_name in ('fotos', 'itens', 'dispositivo_em', 'km_anterior')) as colunas_novas;
