@@ -10,6 +10,7 @@ import { onlyDigits } from "@/lib/format";
 import { CHECKIN_RESULTADOS, DESPESA_TIPOS, TIPOS_ACAO } from "@/lib/constants";
 import { MAX_DOC_BYTES, isAllowedMime } from "@/components/documentos/mime";
 import { todayISO } from "@/lib/format";
+import { FOTOS_AVARIA, FOTOS_CHECKLIST, ITENS_CHECKLIST, type ChaveItem } from "@/lib/campo/checklist";
 
 /**
  * Sincronização do app de campo (fila offline). Uma requisição por item, idempotente pelo UUID gerado no
@@ -280,31 +281,59 @@ export async function POST(req: NextRequest) {
         const v = z.object({
           rota_id: UUID, momento: z.enum(["saida", "chegada"]), km: z.number().int().min(0).max(9_999_999),
           nivel_tanque: z.enum(["reserva", "1/4", "1/2", "3/4", "cheio"]), avaria: z.boolean().default(false), avaria_descricao: txt(2000),
+          // formato novo (app 1.1+): itens conferidos, observação, GPS e hora do aparelho
+          itens: z.record(z.enum(ITENS_CHECKLIST.map((i) => i.chave) as [ChaveItem, ...ChaveItem[]]), z.enum(["ok", "problema"])).nullish(),
+          observacao: txt(2000),
+          lat: z.number().min(-90).max(90).nullish(), lng: z.number().min(-180).max(180).nullish(), precisao: z.number().min(0).max(100000).nullish(),
+          dispositivo_em: z.string().datetime({ offset: true }).nullish(),
         }).safeParse(p);
         if (!v.success) return rejeitado("Dados do checklist inválidos.");
         const d = v.data;
         const { data: existe } = await db.from("rota_checklists").select("id").eq("rota_id", d.rota_id).eq("momento", d.momento).maybeSingle();
         if (existe) return resp({ status: "ok", mensagem: "Checklist já registrado." });
         if (d.avaria && (d.avaria_descricao ?? "").length < 10) return rejeitado("Descreva a avaria (mínimo 10 caracteres).");
-        const foto = await arquivoValido(form!.get("foto"), ["image/jpeg"]);
-        if (!foto) return rejeitado("A foto do painel é obrigatória.");
-        if (typeof foto === "string") return rejeitado(foto);
-        const fotoPath = `empresas/${empresa}/rotas/${d.rota_id}/checklist-${d.momento}-${item.id}.jpg`;
-        await subir(db, fotoPath, foto);
-        let assinatura: string | null = null;
+        const novo = !!d.itens;
+        // confere tudo antes de subir qualquer arquivo
+        const arquivos: { campo: string; arq: { bytes: Uint8Array; mime: string } }[] = [];
+        for (const f of [...FOTOS_CHECKLIST.map((x) => ({ campo: x.campo as string, obrigatoria: x.campo === "foto" || (novo && x.obrigatoria) })), ...FOTOS_AVARIA.map((c) => ({ campo: c as string, obrigatoria: false }))]) {
+          const arq = await arquivoValido(form!.get(f.campo), ["image/jpeg"]);
+          if (typeof arq === "string") return rejeitado(arq);
+          if (!arq) {
+            if (f.obrigatoria) return rejeitado(f.campo === "foto" ? "A foto do painel é obrigatória." : "Faltam fotos do veículo (frente, traseira e laterais).");
+            continue;
+          }
+          arquivos.push({ campo: f.campo, arq });
+        }
+        let ass: { bytes: Uint8Array; mime: string } | null = null;
         if (d.avaria) {
-          const ass = await arquivoValido(form!.get("assinatura"), ["image/png"]);
-          if (!ass) return rejeitado("Assine o relatório de avaria.");
-          if (typeof ass === "string") return rejeitado(ass);
-          assinatura = `empresas/${empresa}/rotas/${d.rota_id}/avaria-${item.id}.png`;
+          const a = await arquivoValido(form!.get("assinatura"), ["image/png"]);
+          if (!a) return rejeitado("Assine o relatório de avaria.");
+          if (typeof a === "string") return rejeitado(a);
+          ass = a;
+        }
+        const base = `empresas/${empresa}/rotas/${d.rota_id}`;
+        let fotoPath = "";
+        const fotos: { tipo: string; path: string }[] = [];
+        for (const { campo, arq } of arquivos) {
+          const caminho = campo === "foto" ? `${base}/checklist-${d.momento}-${item.id}.jpg` : `${base}/checklist-${d.momento}-${item.id}-${campo.replace("foto_", "")}.jpg`;
+          await subir(db, caminho, arq);
+          if (campo === "foto") fotoPath = caminho;
+          else fotos.push({ tipo: campo.replace("foto_", ""), path: caminho });
+        }
+        let assinatura: string | null = null;
+        if (ass) {
+          assinatura = `${base}/avaria-${item.id}.png`;
           await subir(db, assinatura, ass);
         }
         const { error } = await db.from("rota_checklists").insert({
           id: item.id, rota_id: d.rota_id, momento: d.momento, km: d.km, nivel_tanque: d.nivel_tanque, foto_painel: fotoPath,
-          avaria: d.momento === "chegada" && d.avaria, avaria_descricao: d.avaria ? d.avaria_descricao : null, assinatura_path: assinatura,
+          avaria: d.avaria, avaria_descricao: d.avaria ? d.avaria_descricao : null, assinatura_path: assinatura,
+          fotos, itens: d.itens ?? {}, observacao: d.observacao, lat: d.lat ?? null, lng: d.lng ?? null, precisao_m: d.precisao ?? null, dispositivo_em: d.dispositivo_em ?? null,
         });
+        // banco ainda sem as colunas novas (SQL não aplicado): fica na fila e tenta de novo depois
+        if (error && (error.code === "PGRST204" || error.code === "42703")) throw new Error(`checklist: ${error.message}`);
         if (error) return error.code === "23505" ? resp({ status: "ok", mensagem: "Checklist já registrado." }) : rejeitado(msgDb(error));
-        return resp({ status: "ok", mensagem: d.momento === "saida" ? "Checklist de saída registrado." : d.avaria ? "Checklist de chegada e relatório de avaria registrados." : "Checklist de chegada registrado." });
+        return resp({ status: "ok", mensagem: d.momento === "saida" ? (d.avaria ? "Checklist de saída registrado com o dano que o carro já tinha." : "Checklist de saída registrado.") : d.avaria ? "Checklist de chegada e relatório de avaria registrados." : "Checklist de chegada registrado." });
       }
 
       // ------------------------------------------------------------ assinatura do relatório da rota

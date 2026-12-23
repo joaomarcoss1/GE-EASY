@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, Car, Fuel, Gauge, Route, Wallet } from "lucide-react";
+import { ArrowLeft, Car, ClipboardCheck, Fuel, Gauge, Route, Wallet } from "lucide-react";
 import { requirePermission } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { getProfileMap, userOptions } from "@/lib/data";
 import { parametrosRotas } from "@/lib/parametros";
 import { custoPercurso } from "@/lib/geo";
-import { brl, num, todayISO } from "@/lib/format";
+import { brl, dateTime, num, todayISO } from "@/lib/format";
 import { salvarVeiculo } from "@/lib/actions/rotas";
 import type { RotaResumo } from "@/lib/types";
 import { PageHeader } from "@/components/ui/page-header";
@@ -24,13 +24,17 @@ export default async function VeiculosPage() {
   await requirePermission("rotas.definir");
   const supabase = await createClient();
   const inicioMes = `${todayISO().slice(0, 7)}-01`;
-  const [{ data: veiculos }, { data: rotas }, usuarios, profiles, par] = await Promise.all([
+  const [{ data: veiculos }, { data: rotas }, usuarios, profiles, par, { data: cks }] = await Promise.all([
     supabase.from("veiculos").select("*").order("ativo", { ascending: false }).order("descricao"),
     supabase.from("rotas").select("veiculo_id, resumo").gte("data", inicioMes).in("status", ["concluida", "aprovada"]),
     userOptions(),
     getProfileMap(),
     parametrosRotas(),
+    // histórico dos checklists (saída/chegada) de todos os veículos: km, dano e conferência com a rota anterior
+    supabase.from("rota_checklists").select("*, rotas!inner(id, nome, data, veiculo_id)").order("registrado_em", { ascending: false }).limit(40),
   ]);
+  type Ck = { id: string; momento: string; km: number; avaria: boolean; avaria_descricao: string | null; km_anterior?: number | null; dispositivo_em?: string | null; registrado_em: string; usuario_id: string | null; itens?: Record<string, string> | null; rotas: { id: string; nome: string; data: string; veiculo_id: string | null } };
+  const historico = ((cks ?? []) as Ck[]).filter((c) => c.rotas?.veiculo_id);
   const campos = veiculoFields(usuarios);
   const regra = (consumo: number) => ({ consumoKmL: consumo, precoCombustivel: par.preco_combustivel, valorKm: par.valor_km, modo: par.reembolso_modo });
 
@@ -101,6 +105,38 @@ export default async function VeiculosPage() {
                     <td />
                   </tr>
                 )}
+              </tbody>
+            </table></div>
+          )}
+        </Card>
+        <Card className="self-start xl:col-span-2 xl:order-last">
+          <CardHeader title="Histórico de checklists dos veículos" description="Últimos 40 checklists de saída e chegada. Em vermelho: dano, item com problema ou km que não bate com a rota anterior do mesmo carro." icon={<ClipboardCheck className="h-4 w-4" />} />
+          {historico.length === 0 ? <p className="px-5 pb-5 text-sm text-muted">Nenhum checklist ainda.</p> : (
+            <div className="overflow-x-auto"><table className="table-base">
+              <thead><tr><th>Quando</th><th>Veículo</th><th>Rota</th><th>Momento</th><th className="text-right">Km</th><th>Conferência</th><th>Responsável</th><th /></tr></thead>
+              <tbody>
+                {historico.map((c) => {
+                  const v = (veiculos ?? []).find((x) => x.id === c.rotas.veiculo_id);
+                  const dif = c.momento === "saida" && c.km_anterior != null ? c.km - c.km_anterior : null;
+                  const problemas = Object.values(c.itens ?? {}).filter((x) => x === "problema").length;
+                  return (
+                    <tr key={c.id}>
+                      <td className="text-sm">{dateTime(c.dispositivo_em ?? c.registrado_em)}</td>
+                      <td className="text-sm">{v ? `${v.descricao}${v.placa ? ` · ${v.placa}` : ""}` : "—"}</td>
+                      <td className="text-sm">{c.rotas.nome}</td>
+                      <td className="text-sm">{c.momento === "saida" ? "Saída" : "Chegada"}</td>
+                      <td className="text-right text-sm">{num(c.km)}</td>
+                      <td className="text-xs">
+                        {c.avaria && <span className="block font-semibold text-red-600">{c.momento === "saida" ? "Dano prévio" : "Avaria"}: {c.avaria_descricao}</span>}
+                        {problemas > 0 && <span className="block font-semibold text-red-600">{problemas} item(ns) com problema</span>}
+                        {dif != null && Math.abs(dif) > 5 && <span className="block font-semibold text-red-600">Km difere da última chegada em {num(dif)} km</span>}
+                        {!c.avaria && !problemas && (dif == null || Math.abs(dif) <= 5) && <span className="text-emerald-700">OK</span>}
+                      </td>
+                      <td className="text-sm">{c.usuario_id ? (profiles.get(c.usuario_id)?.full_name ?? "—") : "—"}</td>
+                      <td><Link href={`/rotas/${c.rotas.id}/relatorio`} className="text-sm font-semibold text-brand-700">Relatório</Link></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table></div>
           )}

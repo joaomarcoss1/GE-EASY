@@ -1,38 +1,57 @@
 "use client";
-import { useState } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCheck, Fuel, Gauge, Loader2, PenLine } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Camera, CheckCircle2, ClipboardCheck, Fuel, Gauge, ListChecks, Loader2, MapPin, PenLine } from "lucide-react";
+import { FOTOS_AVARIA, FOTOS_CHECKLIST, ITENS_CHECKLIST, validarChecklist, type ChaveItem, type SituacaoItem } from "@/lib/campo/checklist";
 import { NIVEIS_TANQUE } from "@/lib/constants";
 import { AssinaturaPad } from "@/components/ui/assinatura-pad";
 import { useCampo } from "./contexto";
 import { FotoInput } from "./foto-input";
-import type { RotaCampo } from "./tipos";
+import { posicaoAtual, type RotaCampo } from "./tipos";
 
-/** Checklist do veículo pelo consultor responsável: km, nível do tanque e foto do painel; na chegada, avarias com relatório assinado. */
+/**
+ * Checklist do veículo pelo responsável, antes da partida e na chegada: km, tanque, fotos guiadas (painel e os
+ * 4 lados, com data/hora/placa/GPS gravados na foto), itens conferidos e avaria/dano com fotos e assinatura
+ * (na saída = dano que o carro já tinha, para ninguém levar a culpa depois).
+ */
 export function ChecklistVeiculo({ rota, momento }: { rota: RotaCampo; momento: "saida" | "chegada" }) {
   const { registrar, aviso } = useCampo();
   const saida = rota.checklists?.find((c) => c.momento === "saida");
   const [km, setKm] = useState("");
   const [tanque, setTanque] = useState("");
-  const [foto, setFoto] = useState<Blob | null>(null);
-  const [avaria, setAvaria] = useState<"" | "sim" | "nao">(momento === "saida" ? "nao" : "");
+  const [fotos, setFotos] = useState<Record<string, Blob | null>>({});
+  const [itens, setItens] = useState<Partial<Record<ChaveItem, SituacaoItem>>>({});
+  const [observacao, setObservacao] = useState("");
+  const [avaria, setAvaria] = useState<"" | "sim" | "nao">("");
   const [descricao, setDescricao] = useState("");
   const [assinatura, setAssinatura] = useState<Blob | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [gps, setGps] = useState<{ lat: number; lng: number; precisao: number | null } | null>(null);
+  const momentoTxt = momento === "saida" ? "Saída" : "Chegada";
+
+  // posição pedida ao abrir (não trava o checklist se o GPS falhar)
+  useEffect(() => { posicaoAtual(15000).then((p) => setGps({ lat: p.lat, lng: p.lng, precisao: p.precisao })).catch(() => undefined); }, []);
+  const carimbo = (parte: string) => () => [
+    `${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })} · ${momentoTxt} · ${parte}`,
+    `${rota.veiculo?.placa ?? rota.veiculo?.descricao ?? "Veículo"} · ${rota.nome}`.slice(0, 80),
+    gps ? `GPS ${gps.lat.toFixed(5)}, ${gps.lng.toFixed(5)}${gps.precisao != null ? ` (±${Math.round(gps.precisao)} m)` : ""}` : "GPS indisponível",
+  ];
+  const setFoto = (campo: string) => (b: Blob | null) => setFotos((f) => ({ ...f, [campo]: b }));
+  const comFoto = Object.entries(fotos).filter(([, b]) => !!b).map(([c]) => c);
 
   const enviar = async () => {
-    const n = Number(km);
-    if (!km || !Number.isFinite(n)) return aviso("Informe a quilometragem do painel.", "erro");
-    if (momento === "chegada" && saida && n < saida.km) return aviso(`A quilometragem de chegada não pode ser menor que a de saída (${saida.km.toLocaleString("pt-BR")} km).`, "erro");
-    if (!tanque) return aviso("Informe o nível do tanque.", "erro");
-    if (!foto) return aviso("Tire a foto do painel do carro.", "erro");
-    if (momento === "chegada" && !avaria) return aviso("Informe se houve avaria no veículo.", "erro");
-    if (avaria === "sim" && descricao.trim().length < 10) return aviso("Explique a avaria (mínimo 10 caracteres).", "erro");
-    if (avaria === "sim" && !assinatura) return aviso("Assine o relatório de avaria.", "erro");
+    const n = km ? Number(km) : null;
+    const erro = validarChecklist({ momento, km: n, kmSaida: saida?.km ?? null, tanque, itens, observacao, avaria, avariaDescricao: descricao, temAssinatura: !!assinatura, fotos: comFoto });
+    if (erro) return aviso(erro, "erro");
     setOcupado(true);
     try {
-      const arquivos = [{ campo: "foto", nome: "painel.jpg", blob: foto }, ...(avaria === "sim" && assinatura ? [{ campo: "assinatura", nome: "avaria.png", blob: assinatura }] : [])];
+      const pos = gps ?? (await posicaoAtual(8000).then((p) => ({ lat: p.lat, lng: p.lng, precisao: p.precisao })).catch(() => null));
+      const arquivos = [
+        ...comFoto.map((campo) => ({ campo, nome: `${campo}.jpg`, blob: fotos[campo]! })),
+        ...(avaria === "sim" && assinatura ? [{ campo: "assinatura", nome: "avaria.png", blob: assinatura }] : []),
+      ];
       await registrar("checklist", {
         id: crypto.randomUUID(), rota_id: rota.id, momento, km: n, nivel_tanque: tanque, avaria: avaria === "sim", avaria_descricao: avaria === "sim" ? descricao.trim() : null,
+        itens, observacao: observacao.trim() || null, lat: pos?.lat ?? null, lng: pos?.lng ?? null, precisao: pos?.precisao ?? null, dispositivo_em: new Date().toISOString(),
       }, `Checklist de ${momento === "saida" ? "saída" : "chegada"} — ${rota.nome}`, arquivos);
       aviso(momento === "saida" ? "Checklist de saída registrado. Pode iniciar a rota." : avaria === "sim" ? "Checklist de chegada e relatório de avaria registrados." : "Checklist de chegada registrado.");
     } catch (e) {
@@ -45,6 +64,7 @@ export function ChecklistVeiculo({ rota, momento }: { rota: RotaCampo; momento: 
   return (
     <div className="card space-y-3 border-2 border-accent-300 p-4">
       <p className="flex items-center gap-2 font-semibold"><ClipboardCheck className="h-5 w-5 text-accent-600" /> Checklist do veículo — {momento === "saida" ? "antes da partida" : "na chegada"}</p>
+      {momento === "chegada" && saida?.avaria_descricao && <p className="rounded-xl bg-amber-50 p-2 text-xs text-amber-900">Dano já registrado na saída: {saida.avaria_descricao}</p>}
       <label className="block text-sm"><span className="label flex items-center gap-1.5"><Gauge className="h-4 w-4" /> Quilometragem do painel (km)</span>
         <input className="input" inputMode="numeric" value={km} onChange={(e) => setKm(e.target.value.replace(/\D/g, "").slice(0, 7))} placeholder={saida && momento === "chegada" ? `Saída: ${saida.km.toLocaleString("pt-BR")} km` : "Ex.: 45210"} />
       </label>
@@ -56,23 +76,50 @@ export function ChecklistVeiculo({ rota, momento }: { rota: RotaCampo; momento: 
           ))}
         </div>
       </div>
-      <FotoInput label="Foto do painel do carro (obrigatória)" onFoto={setFoto} />
-      {momento === "chegada" && (
-        <div className="space-y-2 text-sm">
-          <span className="label flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> Houve avaria no veículo?</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(["nao", "sim"] as const).map((v) => (
-              <button key={v} type="button" onClick={() => setAvaria(v)} className={`rounded-xl border py-2.5 font-semibold ${avaria === v ? (v === "sim" ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200" : "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200") : "border-line"}`}>{v === "sim" ? "Sim, teve avaria" : "Não"}</button>
-            ))}
-          </div>
-          {avaria === "sim" && (
-            <div className="space-y-2 rounded-xl bg-red-50 p-3 dark:bg-red-950/30">
-              <textarea className="input" rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value.slice(0, 2000))} placeholder="Explique o que aconteceu: onde, como, qual parte do carro foi danificada." />
-              <AssinaturaPad rotulo="Assinatura do responsável (relatório de avaria)" onChange={setAssinatura} />
-            </div>
-          )}
+
+      <div className="space-y-1.5 text-sm">
+        <span className="label flex items-center gap-1.5"><Camera className="h-4 w-4" /> Fotos (tire na hora, pela câmera)</span>
+        <div className="grid grid-cols-2 gap-1.5">
+          {FOTOS_CHECKLIST.map((f) => (
+            <FotoInput key={f.campo} compacto exigirNaHora label={f.rotulo} maxBytes={f.campo === "foto" ? 450_000 : 330_000} carimbo={carimbo(f.rotulo)} onFoto={setFoto(f.campo)} />
+          ))}
         </div>
-      )}
+        <p className="text-[11px] text-muted">A data, a hora, a placa e o GPS ficam gravados em cada foto.</p>
+      </div>
+
+      <div className="space-y-1.5 text-sm">
+        <span className="label flex items-center gap-1.5"><ListChecks className="h-4 w-4" /> Conferência</span>
+        {ITENS_CHECKLIST.map((i) => (
+          <div key={i.chave} className="flex items-center justify-between gap-2">
+            <span className="text-sm">{i.rotulo}</span>
+            <div className="flex shrink-0 gap-1">
+              {(["ok", "problema"] as const).map((v) => (
+                <button key={v} type="button" onClick={() => setItens((x) => ({ ...x, [i.chave]: v }))} className={`rounded-lg border px-2.5 py-1 text-xs font-semibold ${itens[i.chave] === v ? (v === "ok" ? "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200" : "border-red-500 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200") : "border-line"}`}>{v === "ok" ? "OK" : "Problema"}</button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <textarea className="input" rows={2} value={observacao} onChange={(e) => setObservacao(e.target.value.slice(0, 2000))} placeholder="Observações (obrigatória se algum item tiver problema)" />
+      </div>
+
+      <div className="space-y-2 text-sm">
+        <span className="label flex items-center gap-1.5"><AlertTriangle className="h-4 w-4" /> {momento === "saida" ? "O carro já tem algum dano (amassado, risco, vidro, pneu)?" : "Houve avaria no veículo?"}</span>
+        <div className="grid grid-cols-2 gap-2">
+          {(["nao", "sim"] as const).map((v) => (
+            <button key={v} type="button" onClick={() => setAvaria(v)} className={`rounded-xl border py-2.5 font-semibold ${avaria === v ? (v === "sim" ? "border-red-500 bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-200" : "border-emerald-500 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-200") : "border-line"}`}>{v === "sim" ? (momento === "saida" ? "Sim, já tem dano" : "Sim, teve avaria") : "Não"}</button>
+          ))}
+        </div>
+        {avaria === "sim" && (
+          <div className="space-y-2 rounded-xl bg-red-50 p-3 dark:bg-red-950/30">
+            <textarea className="input" rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value.slice(0, 2000))} placeholder={momento === "saida" ? "Descreva o dano que o carro já tem e onde fica." : "Explique o que aconteceu: onde, como, qual parte do carro foi danificada."} />
+            <div className="grid grid-cols-3 gap-1.5">
+              {FOTOS_AVARIA.map((c, i) => <FotoInput key={c} compacto exigirNaHora label={`Dano ${i + 1}`} maxBytes={300_000} carimbo={carimbo(`Dano ${i + 1}`)} onFoto={setFoto(c)} />)}
+            </div>
+            <AssinaturaPad rotulo="Assinatura do responsável (relatório de avaria)" onChange={setAssinatura} />
+          </div>
+        )}
+      </div>
+      <p className="flex items-center gap-1.5 text-[11px] text-muted"><MapPin className="h-3.5 w-3.5" /> {gps ? "Localização registrada." : "Buscando a localização (o checklist pode ser feito sem ela)."}</p>
       <button type="button" disabled={ocupado} onClick={enviar} className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent-500 py-3 font-bold text-white">
         {ocupado ? <Loader2 className="h-5 w-5 animate-spin" /> : <CheckCircle2 className="h-5 w-5" />} Registrar checklist de {momento === "saida" ? "saída" : "chegada"}
       </button>

@@ -14,10 +14,16 @@ import type { Rota } from "@/lib/types";
 import { optionLabel } from "@/components/ui/badge";
 import { PrintButton } from "@/components/ui/print-button";
 import { AssinarRotaWeb } from "@/components/rotas/assinar-rota-web";
+import { ITENS_CHECKLIST } from "@/lib/campo/checklist";
 
 export const metadata: Metadata = { title: "Relatório da rota" };
 
-interface Checklist { id: string; momento: "saida" | "chegada"; km: number; nivel_tanque: string; foto_painel: string; avaria: boolean; avaria_descricao: string | null; assinatura_path: string | null; registrado_em: string; usuario_id: string | null }
+interface Checklist {
+  id: string; momento: "saida" | "chegada"; km: number; nivel_tanque: string; foto_painel: string; avaria: boolean; avaria_descricao: string | null; assinatura_path: string | null; registrado_em: string; usuario_id: string | null;
+  fotos?: { tipo: string; path: string }[] | null; itens?: Record<string, string> | null; observacao?: string | null; lat?: number | null; lng?: number | null; precisao_m?: number | null;
+  dispositivo_em?: string | null; km_anterior?: number | null;
+}
+const ROTULO_FOTO: Record<string, string> = { frente: "Frente", traseira: "Traseira", lat_esq: "Lateral esquerda", lat_dir: "Lateral direita", avaria_1: "Dano 1", avaria_2: "Dano 2", avaria_3: "Dano 3" };
 interface Assinatura { id: string; nome: string; papel: string; assinatura_path: string; assinado_em: string; usuario_id: string | null }
 
 const PAPEL: Record<string, string> = { responsavel: "Responsável", participante: "Participante", gestor: "Gestão" };
@@ -32,7 +38,7 @@ export default async function RelatorioRotaPage({ params }: { params: Promise<{ 
   const { data: rota } = await supabase.from("rotas").select("*").eq("id", id).maybeSingle<Rota>();
   if (!rota) notFound();
   const [{ data: ck }, { data: ass }, { data: paradas }, { data: despesas }, { data: veiculo }, { data: corretores }, profiles] = await Promise.all([
-    supabase.from("rota_checklists").select("id, momento, km, nivel_tanque, foto_painel, avaria, avaria_descricao, assinatura_path, registrado_em, usuario_id").eq("rota_id", id),
+    supabase.from("rota_checklists").select("*").eq("rota_id", id),
     supabase.from("rota_assinaturas").select("id, nome, papel, assinatura_path, assinado_em, usuario_id").eq("rota_id", id).order("assinado_em"),
     supabase.from("rota_paradas").select("id, ordem, titulo, cidade, status, motivo").eq("rota_id", id).order("ordem"),
     supabase.from("despesas_rota").select("tipo, valor, status").eq("rota_id", id),
@@ -44,7 +50,7 @@ export default async function RelatorioRotaPage({ params }: { params: Promise<{ 
   const assinaturas = (ass ?? []) as Assinatura[];
   const saida = checklists.find((c) => c.momento === "saida");
   const chegada = checklists.find((c) => c.momento === "chegada");
-  const caminhos = [...checklists.flatMap((c) => [c.foto_painel, c.assinatura_path]), ...assinaturas.map((a) => a.assinatura_path)].filter((x): x is string => !!x);
+  const caminhos = [...checklists.flatMap((c) => [c.foto_painel, c.assinatura_path, ...(c.fotos ?? []).map((f) => f.path)]), ...assinaturas.map((a) => a.assinatura_path)].filter((x): x is string => !!x);
   const { data: urls } = caminhos.length ? await supabase.storage.from("documentos").createSignedUrls(caminhos, 900) : { data: [] };
   const url = new Map((urls ?? []).filter((u) => u.signedUrl).map((u) => [u.path ?? "", u.signedUrl as string]));
   const nomeUser = (uid: string | null) => (uid ? (profiles.get(uid)?.full_name ?? "—") : "—");
@@ -106,14 +112,34 @@ export default async function RelatorioRotaPage({ params }: { params: Promise<{ 
                     <div key={m} className="rounded-xl border border-line p-3">
                       <p className="mb-2 text-sm font-semibold">{m === "saida" ? "Saída" : "Chegada"}</p>
                       {!c ? <p className="text-sm text-red-600">Não registrado</p> : (
+                        <div className="space-y-2">
                         <div className="flex gap-3">
                           {url.get(c.foto_painel) && <a href={url.get(c.foto_painel)} target="_blank" rel="noopener noreferrer"><img src={url.get(c.foto_painel)} alt={`Painel na ${m}`} className="h-24 w-32 rounded-lg object-cover" /></a>}
                           <div className="text-sm">
                             <p>Km: <b>{num(c.km)}</b></p>
                             <p>Tanque: <b>{optionLabel(NIVEIS_TANQUE, c.nivel_tanque)}</b></p>
                             <p className="text-xs text-muted">{dateTime(c.registrado_em)} · {nomeUser(c.usuario_id)}</p>
-                            {m === "chegada" && <p>Avaria: <b className={c.avaria ? "text-red-600" : ""}>{c.avaria ? "Sim" : "Não"}</b></p>}
+                            <p>{m === "saida" ? "Dano prévio" : "Avaria"}: <b className={c.avaria ? "text-red-600" : ""}>{c.avaria ? "Sim" : "Não"}</b></p>
+                            {c.dispositivo_em && <p className="text-xs text-muted">Feito no aparelho em {dateTime(c.dispositivo_em)}</p>}
+                            {c.lat != null && c.lng != null && <p className="text-xs"><a className="text-brand-700 underline" href={`https://www.google.com/maps?q=${c.lat},${c.lng}`} target="_blank" rel="noopener noreferrer">Local do checklist{c.precisao_m != null ? ` (±${Math.round(c.precisao_m)} m)` : ""}</a></p>}
+                            {m === "saida" && c.km_anterior != null && <p className={`text-xs ${Math.abs(c.km - c.km_anterior) > 5 ? "font-semibold text-red-600" : "text-muted"}`}>Última chegada do veículo: {num(c.km_anterior)} km{Math.abs(c.km - c.km_anterior) > 5 ? ` (diferença de ${num(c.km - c.km_anterior)} km)` : " (confere)"}</p>}
                           </div>
+                        </div>
+                        {!!c.fotos?.length && (
+                          <div className="grid grid-cols-4 gap-1.5">
+                            {c.fotos.map((f) => url.get(f.path) && (
+                              <a key={f.path} href={url.get(f.path)} target="_blank" rel="noopener noreferrer" className="block text-center text-[10px] text-muted">
+                                <img src={url.get(f.path)} alt={ROTULO_FOTO[f.tipo] ?? f.tipo} className="h-16 w-full rounded object-cover" />{ROTULO_FOTO[f.tipo] ?? f.tipo}
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                        {c.itens && Object.keys(c.itens).length > 0 && (
+                          <ul className="grid grid-cols-2 gap-x-3 text-xs">
+                            {ITENS_CHECKLIST.filter((i) => c.itens?.[i.chave]).map((i) => <li key={i.chave} className={c.itens?.[i.chave] === "problema" ? "font-semibold text-red-600" : ""}>{c.itens?.[i.chave] === "problema" ? "✗" : "✓"} {i.rotulo}</li>)}
+                          </ul>
+                        )}
+                        {c.observacao && <p className="text-xs"><span className="text-muted">Observação:</span> {c.observacao}</p>}
                         </div>
                       )}
                     </div>
@@ -121,18 +147,18 @@ export default async function RelatorioRotaPage({ params }: { params: Promise<{ 
                 })}
               </div>
               {kmRodado !== null && <p className="mt-2 text-sm">Quilometragem rodada: <b>{num(kmRodado)} km</b></p>}
-              {chegada?.avaria && (
-                <div className="mt-4 rounded-xl border-2 border-red-300 p-4">
-                  <p className="font-semibold text-red-700 dark:text-red-300">Relatório de avaria</p>
-                  <p className="mt-1 whitespace-pre-wrap text-sm">{chegada.avaria_descricao}</p>
-                  {chegada.assinatura_path && url.get(chegada.assinatura_path) && (
+              {[saida, chegada].filter((c): c is Checklist => !!c?.avaria).map((c) => (
+                <div key={c.id} className="mt-4 rounded-xl border-2 border-red-300 p-4">
+                  <p className="font-semibold text-red-700 dark:text-red-300">{c.momento === "saida" ? "Dano que o veículo já tinha na saída" : "Relatório de avaria (chegada)"}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-sm">{c.avaria_descricao}</p>
+                  {c.assinatura_path && url.get(c.assinatura_path) && (
                     <div className="mt-3 w-64 text-center text-xs">
-                      <img src={url.get(chegada.assinatura_path)} alt="Assinatura do responsável pela avaria" className="h-20 w-full object-contain" />
-                      <p className="border-t border-fg/40 pt-1">{nomeUser(chegada.usuario_id)} · {dateTime(chegada.registrado_em)}</p>
+                      <img src={url.get(c.assinatura_path)} alt="Assinatura do responsável pela avaria" className="h-20 w-full object-contain" />
+                      <p className="border-t border-fg/40 pt-1">{nomeUser(c.usuario_id)} · {dateTime(c.dispositivo_em ?? c.registrado_em)}</p>
                     </div>
                   )}
                 </div>
-              )}
+              ))}
             </>
           )}
         </section>

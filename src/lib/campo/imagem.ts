@@ -107,3 +107,21 @@ export async function paraJpeg(c: HTMLCanvasElement, maxBytes = 1_000_000): Prom
   const blob = await new Promise<Blob | null>((r) => atual.toBlob(r, "image/jpeg", 0.5));
   return { blob: blob!, largura: atual.width, altura: atual.height };
 }
+
+/**
+ * Grava na própria foto (faixa no rodapé) as linhas de identificação: data/hora, placa, momento e GPS.
+ * Serve de prova: a foto recortada ou reaproveitada perde a coerência com o registro.
+ */
+export function carimbar(c: HTMLCanvasElement, linhas: string[]): HTMLCanvasElement {
+  if (!linhas.length) return c;
+  const ctx = c.getContext("2d")!;
+  const fonte = Math.max(14, Math.round(c.width / 45));
+  const alto = Math.round(fonte * 1.35 * linhas.length + fonte * 0.8);
+  ctx.fillStyle = "rgba(0,0,0,0.62)";
+  ctx.fillRect(0, c.height - alto, c.width, alto);
+  ctx.fillStyle = "#fff";
+  ctx.font = `600 ${fonte}px system-ui, sans-serif`;
+  ctx.textBaseline = "top";
+  linhas.forEach((l, i) => ctx.fillText(l, Math.round(fonte * 0.6), c.height - alto + Math.round(fonte * 0.4) + i * fonte * 1.35, c.width - fonte));
+  return c;
+}

@@ -46,7 +46,7 @@ export interface RotaCampo {
   cidades?: string[];
   corretores_nomes?: string[];
   participantes?: { id: string; nome: string }[];
-  checklists?: { momento: "saida" | "chegada"; km: number; pendente?: boolean }[];
+  checklists?: { momento: "saida" | "chegada"; km: number; avaria_descricao?: string | null; pendente?: boolean }[];
   assinaturas?: { nome: string; pendente?: boolean }[];
 }
 export interface Snapshot {
