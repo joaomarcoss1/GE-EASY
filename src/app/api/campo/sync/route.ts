@@ -10,6 +10,7 @@ import { onlyDigits } from "@/lib/format";
 import { CHECKIN_RESULTADOS, DESPESA_TIPOS, TIPOS_ACAO } from "@/lib/constants";
 import { MAX_DOC_BYTES, isAllowedMime } from "@/components/documentos/mime";
 import { todayISO } from "@/lib/format";
+import { encrypt } from "@/lib/crypto";
 import { FOTOS_AVARIA, FOTOS_CHECKLIST, ITENS_CHECKLIST, type ChaveItem } from "@/lib/campo/checklist";
 
 /**
@@ -91,13 +92,18 @@ export async function POST(req: NextRequest) {
         if (!exigir("clientes.write")) return rejeitado("Sem permissão para cadastrar clientes.");
         const v = z.object({
           nome: z.string().trim().min(2).max(200), documento: txt(20), telefone: txt(20), cidade: txt(120), uf: txt(2), interesse: txt(500), observacoes: txt(2000),
-          endereco: txt(200), tipo_acao: z.string().refine((t) => TIPOS_ACAO.some((o) => o.value === t)).nullish(), assessor_id: UUID.nullish(),
+          endereco: txt(200), cep: txt(10), numero: txt(20), complemento: txt(100), bairro: txt(100), ponto_referencia: txt(200),
+          telefone_recado: txt(20), email: txt(160), senha_gov: txt(100), data_nascimento: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+          tipo_acao: z.string().refine((t) => TIPOS_ACAO.some((o) => o.value === t)).nullish(), assessor_id: UUID.nullish(),
           recebido_em: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
           lat: z.number().min(-90).max(90).nullish(), lng: z.number().min(-180).max(180).nullish(),
           consentimento: z.object({ aceito: z.literal(true), em: z.string().datetime({ offset: true }), versao: z.string().max(30) }),
         }).safeParse(p);
         if (!v.success) return rejeitado(v.error.issues[0]?.path.join(".") === "consentimento.aceito" ? "Sem o consentimento LGPD o cadastro não é enviado." : "Dados do pré-cadastro inválidos.");
         const d = v.data;
+        if (d.cep && onlyDigits(d.cep).length !== 8) return rejeitado("CEP com 8 dígitos.");
+        if (d.email && !z.string().email().safeParse(d.email).success) return rejeitado("E-mail inválido.");
+        const nasc = d.data_nascimento && d.data_nascimento >= "1900-01-01" && d.data_nascimento <= todayISO() ? d.data_nascimento : null;
         const { data: existe } = await db.from("clientes").select("id").eq("id", item.id).maybeSingle();
         if (existe) return resp({ status: "ok", mensagem: "Já sincronizado.", dados: { cliente_id: item.id } });
         const doc = d.documento ? onlyDigits(d.documento) : null;
@@ -139,7 +145,10 @@ export async function POST(req: NextRequest) {
         }
         const { error } = await db.from("clientes").insert({
           id: item.id, nome: d.nome, documento: doc, telefone: d.telefone, whatsapp: d.telefone, cidade: d.cidade, uf: d.uf?.toUpperCase() ?? null,
-          endereco: d.endereco, tipo_acao: d.tipo_acao ?? null, assessor_id: assessor?.id ?? null,
+          endereco: d.endereco, cep: d.cep ? onlyDigits(d.cep) : null, numero: d.numero, complemento: d.complemento, bairro: d.bairro, ponto_referencia: d.ponto_referencia,
+          telefone_recado: d.telefone_recado ? onlyDigits(d.telefone_recado) : null, email: d.email, data_nascimento: nasc,
+          senha_gov_enc: d.senha_gov ? encrypt(d.senha_gov) : null, tipo_pessoa: "PF",
+          tipo_acao: d.tipo_acao ?? null, assessor_id: assessor?.id ?? null,
           observacoes: [d.interesse ? `Interesse: ${d.interesse}` : null, d.observacoes].filter(Boolean).join("\n") || null,
           origem: "consultor_app", status_cadastro: d.tipo_acao ? "pendente_documentacao" : "pre_cadastro", latitude: d.lat ?? null, longitude: d.lng ?? null,
           lgpd_consentimento_em: d.consentimento.em, lgpd_termo_versao: d.consentimento.versao,
